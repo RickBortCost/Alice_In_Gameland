@@ -1,9 +1,15 @@
 // Dati da internet: catalogo BoardGameGeek pubblicato con l'app, Wikipedia e Wikidata per i titoli che mancano.
-import { indexCatalog, searchCatalog, rowToGame, safeUrl, norm } from "./logic.js";
+import { indexCatalog, searchCatalog, rowToGame, searchExpansions, expansionsOf, safeUrl, norm } from "./logic.js";
 
-let catalog;
-export const loadCatalog = () => (catalog ??= fetch("catalog.json").then((r) => { if (!r.ok) throw new Error("catalogo " + r.status); return r.json(); }).then(indexCatalog)
-  .catch((e) => { catalog = null; throw e; }));
+const once = (file, prepare) => { let p; return () => (p ??= fetch(file).then((r) => { if (!r.ok) throw new Error(file + " " + r.status); return r.json(); }).then(prepare).catch((e) => { p = null; throw e; })); };
+export const loadCatalog = once("catalog.json", indexCatalog);
+export const loadExpansions = once("expansions.json", (d) => d);
+export const catalogGame = async (bgg) => { const x = (await loadCatalog()).find((g) => g.row[0] === bgg); return x ? rowToGame(x.row) : null; };
+export const findExpansions = async (bgg) => expansionsOf(await loadExpansions(), bgg);
+export async function findExpansionsByName(q, limit) {
+  const [data, cat] = await Promise.all([loadExpansions(), loadCatalog()]), rank = new Map(cat.map((x, i) => [x.row[0], i]));
+  return searchExpansions(data, q, limit).map(({ game, bases }) => ({ game, bases: bases.sort((a, b) => rank.get(a) - rank.get(b)).map((id) => ({ bgg: id, name: cat[rank.get(id)].row[1] })) }));
+}
 export const findInCatalog = async (q, limit) => searchCatalog(await loadCatalog(), q, limit);
 
 async function api(host, params) {

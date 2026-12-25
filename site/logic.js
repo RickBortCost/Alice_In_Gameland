@@ -47,13 +47,40 @@ export function searchCatalog(index, query, limit = 20) {
   return hits.sort((a, b) => a.s - b.s || a.i - b.i).slice(0, limit);
 }
 
+/* ---------- espansioni ---------- */
+// riga del file expansions.json → gioco; le miniature disponibili sono piccole (64 px)
+export function rowToExpansion(r) {
+  const c = r[4], url = c && `https://cf.geekdo-images.com/${c[0]}__micro/img/${c[1]}/fit-in/64x64/filters:strip_icc()/pic${c[2]}.${c[3]}`;
+  return { bgg: r[0], name: r[1], year: r[2], rating: r[3], thumbUrl: url, coverUrl: url };
+}
+export const expansionsOf = (data, bgg) => (Object.hasOwn(data.base, bgg) ? data.base[bgg].map((i) => rowToExpansion(data.list[i])) : []);
+// ogni risultato porta gli ID dei giochi base, dal più noto (order: ID del catalogo in ordine di popolarità)
+export function searchExpansions(data, query, limit = 8) {
+  const q = norm(query); if (q.length < 3) return [];
+  const words = q.split(" "), hits = [];
+  data.list.forEach((r, i) => { const k = " " + norm(r[1]); if (words.every((w) => k.includes(" " + w))) hits.push(i); });
+  const top = hits.slice(0, limit), bases = new Map(top.map((i) => [i, []]));
+  for (const [id, list] of Object.entries(data.base)) for (const i of list) bases.get(i)?.push(Number(id));
+  return top.map((i) => ({ game: rowToExpansion(data.list[i]), bases: bases.get(i) }));
+}
+const byName = (a, b) => a.name.localeCompare(b.name, "it", { numeric: true });
+// un solo livello: chi ha un gioco base mancante, o che è a sua volta un'espansione, resta un gioco a sé
+export function groupGames(games) {
+  const roots = new Map(games.filter((g) => !g.parent).map((g) => [g.id, { g, exp: [] }])), out = [...roots.values()];
+  for (const g of games) if (g.parent) { const r = roots.get(g.parent); if (r) r.exp.push(g); else out.push({ g, exp: [] }); }
+  for (const r of out) r.exp.sort(byName);
+  return out;
+}
+
 /* ---------- filtri ---------- */
 export const NO_FILTERS = { q: "", players: 0, age: 0, level: -1, sort: "name" };
 // restituisce anche quanti giochi restano fuori solo perché manca il dato richiesto
-export function filterGames(games, f) {
+const FACTS = ["minPlayers", "maxPlayers", "minAge", "weight"];
+export function filterGames(groups, f) {
   const q = norm(f.q); let unknown = 0;
-  const list = games.filter((g) => {
-    if (q && !(" " + norm(g.name)).includes(" " + q)) return false;
+  const named = (g) => !q || (" " + norm(g.name)).includes(" " + q);
+  // true = corrisponde, false = no, null = manca il dato
+  const fits = (g) => {
     let miss = false;
     if (f.players) {
       const lo = g.minPlayers ?? g.maxPlayers, hi = g.maxPlayers ?? g.minPlayers;
@@ -62,16 +89,23 @@ export function filterGames(games, f) {
     }
     if (f.age) { if (g.minAge == null) miss = true; else if (g.minAge > f.age) return false; }
     if (f.level >= 0) { const l = levelOf(g.weight); if (l == null) miss = true; else if (l !== f.level) return false; }
-    if (miss) unknown++;
-    return !miss;
+    return miss ? null : true;
+  };
+  // un gioco compare anche se corrisponde solo con una sua espansione; i dati che l'espansione non indica sono quelli del gioco base
+  const list = groups.flatMap(({ g, exp }) => {
+    const hit = exp.filter(named); if (!named(g) && !hit.length) return [];
+    const base = fits(g), withExp = exp.filter((e) => FACTS.some((k) => e[k] != null) && fits({ ...g, ...Object.fromEntries(FACTS.filter((k) => e[k] != null).map((k) => [k, e[k]])) }));
+    if (base || withExp.length) return [{ g, exp, open: !named(g) || !base }];
+    if (base === null) unknown++;
+    return [];
   });
   const by = {
-    name: (a, b) => a.name.localeCompare(b.name, "it", { numeric: true }),
+    name: byName,
     added: (a, b) => b.added - a.added,
     rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0),
     weight: (a, b) => (a.weight ?? 9) - (b.weight ?? 9),
   };
-  return { list: list.sort((a, b) => by[f.sort](a, b) || by.name(a, b)), unknown };
+  return { list: list.sort((a, b) => by[f.sort](a.g, b.g) || byName(a.g, b.g)), unknown };
 }
 
 /* ---------- testi ---------- */
@@ -87,10 +121,11 @@ export function safeUrl(u) {
 }
 const int = (v, lo, hi) => { const n = Math.round(Number(v)); return v !== "" && v != null && Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const real = (v, lo, hi) => { const n = Number(v); return v !== "" && v != null && Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+const ident = (v) => (/^[\w-]{1,64}$/.test(v) ? String(v) : null);
 export function cleanGame(g) {
   const name = String(g?.name ?? "").trim().slice(0, 160); if (!name) return null;
   const out = {
-    id: /^[\w-]{1,64}$/.test(g.id) ? String(g.id) : null, name,
+    id: ident(g.id), name, parent: g.parent && g.parent !== g.id ? ident(g.parent) : null,
     bgg: int(g.bgg, 1, 1e9), year: int(g.year, -5000, 2200),
     minPlayers: int(g.minPlayers, 1, 999), maxPlayers: int(g.maxPlayers, 1, 999), minAge: int(g.minAge, 1, 99),
     minTime: int(g.minTime, 1, 99999), maxTime: int(g.maxTime, 1, 99999),

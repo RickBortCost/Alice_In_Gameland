@@ -40,3 +40,11 @@ jobs:
           git add -A
           git commit -q -m "Pubblicazione ${GITHUB_SHA::7} ($(date -u +%Y-%m-%dT%H:%MZ))"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+      - name: Release (solo con una versione nuova in package.json)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then echo "$tag esiste già"; exit 0; fi
+          (cd site && zip -qr "../alice-in-gameland-$tag.zip" . -x ".git/*")
+          gh release create "$tag" "alice-in-gameland-$tag.zip" --target "$GITHUB_SHA" --title "Alice in Gameland $tag" --generate-notes

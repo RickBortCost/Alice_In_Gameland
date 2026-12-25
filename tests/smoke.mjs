@@ -56,17 +56,27 @@ await tab(page, "games"); await page.click('[data-id] .open:has-text("Azul")'); 
 assert.ok((await names(page)).includes("Azul bello"));
 await page.click('[data-id] .open:has-text("Azul bello")'); await page.click("#detail >> text=Elimina"); await page.click("#toast >> text=Annulla"); await page.waitForSelector('.game:has-text("Azul bello")');
 
+// espansioni: dal gioco, dalla ricerca (con il gioco base mancante) e a mano
+await page.click('[data-id] .open:has-text("I coloni di Catan")'); await page.click("text=Aggiungi espansioni"); await page.click('[aria-label="Aggiungi CATAN: Seafarers"]');
+await page.waitForSelector('#detail .tree >> text=CATAN: Seafarers'); assert.match(await page.textContent("#detail .tree"), /Voto 7,2/); await page.click("#detail >> text=Scrivi a mano");
+await page.fill("[name=name]", "Mia espansione"); await page.fill("[name=maxPlayers]", "12"); await page.fill("[name=rating]", "9.5"); await page.selectOption("[name=level]", "3"); await page.click("#e-save"); await page.waitForSelector("#edit", { state: "hidden" });
+assert.equal((await names(page)).length, 5); await page.click("#tab-games .folder"); assert.match(await page.textContent(".sub"), /Mia espansione.*Voto 9,5/s);
+await page.selectOption("#f-players", "9"); assert.deepEqual(await names(page), ["I coloni di Catan"]); await page.click("#f-reset");
+await page.click('.sub .pick:has-text("Mia espansione")'); assert.doesNotMatch(await page.textContent("#detail"), /false|undefined|null/); await page.click("#detail >> text=Espansione di I coloni di Catan"); assert.doesNotMatch(await page.textContent("#detail"), /false|undefined|null/); assert.equal(await page.textContent("#d-name"), "I coloni di Catan"); await page.click("#detail >> text=Elimina");
+await page.waitForSelector("#toast >> text=e 2 espansioni eliminati"); assert.equal((await names(page)).length, 4); await page.click("#toast >> text=Annulla"); await page.waitForSelector('.folder:has-text("2 espansioni")');
+await add(page, "inns cathedrals"); await tab(page, "games"); assert.ok((await names(page)).includes("Carcassonne")); assert.equal(await page.locator(".folder").count(), 2);
+
 // tutto resta dopo la ricarica
-await page.reload(); await page.waitForSelector("body[data-ready]"); const all = await names(page); assert.equal(all.length, 5);
+await page.reload(); await page.waitForSelector("body[data-ready]"); const all = await names(page); assert.equal(all.length, 6); assert.equal(await page.locator(".folder").count(), 2);
 assert.equal(await page.getAttribute('[aria-label="Preferito: Azul bello"]', "aria-pressed"), "true");
 
 // archivio completo su file e ripristino su un altro dispositivo
-await tab(page, "store"); assert.match(await page.textContent("#s-info"), /5 giochi, 1 preferiti, 5 copertine/);
+await tab(page, "store"); assert.match(await page.textContent("#s-info"), /9 titoli \(3 espansioni\), 1 preferiti, /);
 const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#s-export")]), file = await dl.path(), data = JSON.parse(await readFile(file, "utf8"));
-assert.equal(data.games.length, 5); assert.equal(Object.keys(data.covers).length, 5);
+assert.equal(data.games.length, 9); assert.equal(Object.keys(data.covers).length, 8);
 const other = await start({ reducedMotion: "reduce", viewport: { width: 1280, height: 800 } }); await tab(other.page, "store");
-await other.page.setInputFiles("#s-file", { name: "a.json", mimeType: "application/json", buffer: await readFile(file) }); await other.page.waitForSelector("#s-info >> text=5 giochi");
-await other.page.reload(); await other.page.waitForSelector("body[data-ready]"); assert.deepEqual(await names(other.page), all);
+await other.page.setInputFiles("#s-file", { name: "a.json", mimeType: "application/json", buffer: await readFile(file) }); await other.page.waitForSelector("#s-info >> text=9 titoli");
+await other.page.reload(); await other.page.waitForSelector("body[data-ready]"); assert.deepEqual(await names(other.page), all); assert.equal(await other.page.locator(".folder").count(), 2);
 
 for (const w of [320, 390, 768]) { await page.setViewportSize({ width: w, height: 800 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scorrimento orizzontale a " + w); }
 assert.deepEqual([...errors, ...other.errors], []);

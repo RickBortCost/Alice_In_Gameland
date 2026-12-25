@@ -1,6 +1,6 @@
 import * as store from "./store.js";
-import { LEVELS, levelOf, norm, filterGames, NO_FILTERS, playersText, timeText, dec, cleanGame, parseBackup } from "./logic.js";
-import { loadCatalog, findInCatalog, findOnWeb, downloadCover, resized } from "./web.js";
+import { LEVELS, levelOf, norm, filterGames, groupGames, NO_FILTERS, playersText, timeText, dec, cleanGame, parseBackup } from "./logic.js";
+import { loadCatalog, loadExpansions, catalogGame, findExpansions, findExpansionsByName, findInCatalog, findOnWeb, downloadCover, resized } from "./web.js";
 import { motionOn, setMotion, play, changeScreen, movePawn, flyFrom, burst } from "./motion.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -46,7 +46,7 @@ function paintCover(box, src, name) {
   // se il sito della copertina non risponde si prova con il servizio che la ridimensiona
   const retry = (e) => { if (src.startsWith("https://cf.geekdo-images.com/") && !e.target.dataset.retry) { e.target.dataset.retry = "1"; e.target.src = resized(src, 240); } else blank(); };
   if (!src) { blank(); return box; }
-  box.className = "cover"; box.replaceChildren(h("img", { src, alt: "", loading: "lazy", decoding: "async", draggable: false, onerror: retry })); return box;
+  box.className = "cover"; box.replaceChildren(h("img", { src, alt: "", loading: "lazy", decoding: "async", draggable: false, onerror: retry, onload: (e) => box.classList.toggle("tiny", e.target.naturalWidth <= 80) })); return box;
 }
 const missing = () => games.filter((g) => !covers.has(g.id) && g.coverUrl);
 async function keepCover(g) {
@@ -93,35 +93,52 @@ async function toggleFav(id, el) {
   if (tab === "favs") renderList();
 }
 async function removeGame(g) {
-  const blob = covers.get(g.id), card = $(`.panel.active [data-id="${g.id}"]`);
-  try { await store.remove(g.id); } catch (e) { failed(e); return; }
+  const all = [g, ...kids(g.id)], blobs = new Map(all.map((x) => [x.id, covers.get(x.id)])), card = $(`.panel.active [data-id="${g.id}"]`);
+  try { await store.remove(all.map((x) => x.id)); } catch (e) { failed(e); return; }
   $("#detail").close();
   if (card && motionOn()) await card.animate([{ transform: "none", opacity: 1 }, { transform: "translate(60vw,-30vh) rotate(70deg)", opacity: 0 }], { duration: 420, easing: "cubic-bezier(.5,0,.8,.4)" }).finished.catch(() => {});
-  games = games.filter((x) => x.id !== g.id); setCover(g.id, null); renderList();
-  toast(`«${g.name}» eliminato`, "Annulla", async () => { try { await put(g, blob); renderList(); } catch (e) { failed(e); } });
+  games = games.filter((x) => !blobs.has(x.id)); for (const x of all) setCover(x.id, null); renderList();
+  const n = all.length - 1;
+  toast(n ? `«${g.name}» e ${plural(n)} eliminati` : `«${g.name}» eliminato`, "Annulla", async () => { try { for (const x of all) await put(x, blobs.get(x.id)); renderList(); } catch (e) { failed(e); } });
 }
 
 /* ---------- elenco ---------- */
+const kids = (id) => groupGames(games).find((x) => x.g.id === id)?.exp ?? [];
+const plural = (n) => (n === 1 ? "1 espansione" : `${n} espansioni`);
+const folders = new Map(); // cartelle aperte o chiuse a mano
 const pips = (w) => { const l = levelOf(w); return h("span", { className: "pips l" + l, title: LEVELS[l].name }, LEVELS.map((_, i) => h("i", { className: i <= l ? "on" : "" }))); };
 const starBtn = (g) => h("button", { type: "button", className: "star", "data-fav": g.id, "aria-pressed": String(g.fav), "aria-label": `Preferito: ${g.name}`, onclick: (e) => toggleFav(g.id, e.currentTarget) }, icon("star"));
-function facts(g) {
+function facts(g, vote) {
   const l = levelOf(g.weight);
-  return h("span", { className: "facts" }, playersText(g) && h("span", { title: "Giocatori" }, icon("people"), playersText(g)), g.minAge && h("span", { title: "Età minima" }, g.minAge + "+"), l != null && h("span", {}, pips(g.weight), h("span", { className: "sr" }, "Difficoltà: " + LEVELS[l].name)));
+  return h("span", { className: "facts" }, playersText(g) && h("span", { title: "Giocatori" }, icon("people"), playersText(g)), g.minAge && h("span", { title: "Età minima" }, g.minAge + "+"), l != null && h("span", {}, pips(g.weight), h("span", { className: "sr" }, "Difficoltà: " + LEVELS[l].name)), vote && g.rating && h("span", { className: "vote" }, "Voto " + dec(g.rating)));
 }
-function card(g, i) {
+// espansione come sottocartella: stessa riga nell'elenco e nella scheda del gioco
+function expansionRow(g) {
+  const cover = paintCover(h("div"), coverSrc(g), g.name); cover.dataset.cover = g.id;
+  const li = h("li", {}, h("button", { type: "button", className: "pick", onclick: () => openDetail(g.id, cover.getBoundingClientRect()) }, cover,
+    h("span", { className: "txt" }, h("b", {}, g.name), g.year && h("small", {}, String(g.year)), facts(g, true))), starBtn(g));
+  li.dataset.id = g.id; return li;
+}
+function card({ g, exp, open }, i) {
   const cover = paintCover(h("div"), coverSrc(g), g.name); cover.dataset.cover = g.id;
   const li = h("li", { className: "game" }, h("button", { type: "button", className: "open", onclick: () => openDetail(g.id, cover.getBoundingClientRect()) }, cover, h("span", { className: "nm" }, g.name), facts(g)), starBtn(g));
-  li.dataset.id = g.id; li.style.setProperty("--i", Math.min(i, 14)); return li;
+  li.dataset.id = g.id; li.style.setProperty("--i", Math.min(i, 14)); if (!exp.length) return [li];
+  const isOpen = folders.get(g.id) ?? open, box = "exp-" + g.id;
+  li.classList.add("has-exp"); li.append(h("button", { type: "button", className: "folder", "data-folder": g.id, "aria-expanded": String(isOpen), "aria-controls": box, onclick: () => {
+    folders.set(g.id, !isOpen); renderList(); const p = document.getElementById(box); play(p, "unfold", 500); $(`.panel.active [data-folder="${g.id}"]`)?.focus();
+  } }, icon("folder"), plural(exp.length)));
+  return isOpen ? [li, h("li", { className: "sub", id: box }, h("p", { className: "meta" }, "Espansioni di ", h("b", {}, g.name)), h("ul", { className: "rows tree" }, exp.map(expansionRow)))] : [li];
 }
 const filtered = () => filters.q || filters.players || filters.age || filters.level >= 0;
 function renderList(deal) {
   if (tab !== "games" && tab !== "favs") return;
-  const base = tab === "favs" ? games.filter((g) => g.fav) : games, { list, unknown } = filterGames(base, filters);
-  const panel = $("#tab-" + tab), empty = $(".empty", panel);
+  const groups = groupGames(games), base = tab === "favs" ? groups.filter(({ g, exp }) => g.fav || exp.some((e) => e.fav)) : groups, { list, unknown } = filterGames(base, filters);
+  if (tab === "favs") for (const x of list) x.open ||= !x.g.fav;
+  const inside = list.reduce((n, x) => n + x.exp.length, 0), panel = $("#tab-" + tab), empty = $(".empty", panel);
   $("#filters").hidden = !base.length;
-  $("#count").textContent = `${list.length === 1 ? "1 gioco" : list.length + " giochi"}${filtered() ? " su " + base.length : ""}${unknown ? ` · ${unknown} non mostrat${unknown === 1 ? "o" : "i"}: dato mancante` : ""}`;
+  $("#count").textContent = `${list.length === 1 ? "1 gioco" : list.length + " giochi"}${filtered() ? " su " + base.length : ""}${inside ? " · " + plural(inside) : ""}${unknown ? ` · ${unknown} non mostrat${unknown === 1 ? "o" : "i"}: dato mancante` : ""}`;
   $("#f-reset").hidden = !filtered();
-  $(".cards", panel).replaceChildren(...list.map(card));
+  $(".cards", panel).replaceChildren(...list.flatMap(card));
   empty.hidden = !!list.length;
   if (!list.length) {
     const fan = h("div", { className: "fan", "aria-hidden": "true" }, SUITS.map((s, i) => h("i", { className: "c" + i }, s)));
@@ -148,27 +165,57 @@ function go(next) {
     $$(".panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + next));
     scrollTo(0, 0); renderList(true);
     if (next === "store") renderStore();
-    if (next === "add") { loadCatalog().catch(() => {}); if (matchMedia("(hover: hover)").matches) $("#a-q").focus(); }
+    if (next === "add") { loadCatalog().catch(() => {}); loadExpansions().catch(() => {}); if (matchMedia("(hover: hover)").matches) $("#a-q").focus(); }
   });
 }
 
 /* ---------- scheda del gioco ---------- */
 function openDetail(id, from) {
   const g = games.find((x) => x.id === id); if (!g) return;
+  const base = groupGames(games).every((x) => x.g.id !== id) && games.find((x) => x.id === g.parent);
   const d = $("#detail"), l = levelOf(g.weight), cover = paintCover(h("div"), coverSrc(g), g.name); cover.dataset.cover = id;
   const stat = (label, value, extra) => h("div", {}, h("small", {}, label), h("b", {}, value ?? "Non indicato"), extra);
-  d.replaceChildren(
+  d.replaceChildren(...[
     h("div", { className: "dlg-head" }, starBtn(g), h("button", { type: "button", className: "icon-btn", "data-close": "", "aria-label": "Chiudi" }, icon("close"))),
     h("div", { className: "d-cover" }, cover),
+    base && h("button", { type: "button", className: "linkbtn crumb", onclick: () => openDetail(base.id) }, icon("folder"), "Espansione di " + base.name),
     h("h2", { id: "d-name" }, g.name), g.year && h("p", { className: "meta" }, String(g.year)),
     h("div", { className: "stats" }, stat("Giocatori", playersText(g)), stat("Età", g.minAge && `Da ${g.minAge} anni`), stat("Durata", timeText(g)),
-      stat("Difficoltà", l != null ? LEVELS[l].name : null, l != null && pips(g.weight)), g.rating && stat("Voto BoardGameGeek", dec(g.rating) + " su 10")),
+      stat("Difficoltà", l != null ? LEVELS[l].name : null, l != null && pips(g.weight)), g.rating && stat("Voto", dec(g.rating) + " su 10")),
     g.bgg && h("p", { className: "meta" }, h("a", { href: "https://boardgamegeek.com/boardgame/" + g.bgg, target: "_blank", rel: "noopener" }, "Apri su BoardGameGeek")),
-    h("div", { className: "btns" }, h("button", { type: "button", className: "ghost", onclick: () => { d.close(); openEdit(g); } }, icon("edit"), "Modifica"), h("button", { type: "button", className: "ghost danger", onclick: () => removeGame(g) }, icon("trash"), "Elimina")));
-  d.showModal(); d.scrollTop = 0; flyFrom(cover, from);
+    h("div", { className: "btns" }, h("button", { type: "button", className: "ghost", onclick: () => { d.close(); openEdit(g); } }, icon("edit"), "Modifica"), h("button", { type: "button", className: "ghost danger", onclick: () => removeGame(g) }, icon("trash"), "Elimina")),
+    !base && expansionsBox(g)].filter((x) => x instanceof Node));
+  if (!d.open) d.showModal(); d.scrollTop = 0; flyFrom(cover, from);
+}
+
+function expansionsBox(g) {
+  const box = h("section", { className: "d-exp" }), mine = h("ul", { className: "rows tree" }), more = h("div"), head = h("h3", {});
+  const paint = () => { const list = kids(g.id); head.replaceChildren(icon("folder"), list.length ? plural(list.length) : "Espansioni"); mine.replaceChildren(...list.map(expansionRow)); mine.hidden = !list.length; };
+  const show = async (btn) => {
+    btn.disabled = true; let all = [], bad = false;
+    try { all = g.bgg ? await findExpansions(g.bgg) : []; } catch { bad = true; }
+    const ul = h("ul", { className: "rows" }), field = h("input", { type: "search", placeholder: "Cerca un'espansione", "aria-label": "Cerca un'espansione", autocomplete: "off" });
+    const fill = () => {
+      const q = norm(field.value), list = all.filter((x) => !owned(x) && (!q || norm(x.name).includes(q)));
+      ul.hidden = !list.length;
+      ul.replaceChildren(...list.map((x) => h("li", {}, h("button", { type: "button", className: "pick", onclick: () => { $("#detail").close(); openEdit({ ...x, parent: g.id }, true); } }, paintCover(h("div"), x.thumbUrl, x.name),
+        h("span", { className: "txt" }, h("b", {}, x.name), x.year && h("small", {}, String(x.year)), facts(x, true))),
+      h("button", { type: "button", className: "icon-btn add", "aria-label": `Aggiungi ${x.name}`, onclick: async (e) => {
+        e.currentTarget.disabled = true; const r = e.currentTarget.getBoundingClientRect();
+        try { await put(cleanGame({ ...x, parent: g.id, id: newId(), added: Date.now() })); burst(r.left + 20, r.top + 20, SUITS, 10); toast(`«${x.name}» aggiunta`); } catch (y) { failed(y); }
+        paint(); fill(); renderList(); paintResults();
+      } }, icon("plus")))));
+    };
+    field.oninput = fill; fill();
+    more.replaceChildren(all.length > 10 ? h("label", { className: "qsearch" }, field) : "", h("p", { className: "meta" }, bad ? "Elenco non raggiungibile: controlla la connessione." : all.length ? "Voti di BoardGameGeek. La difficoltà delle espansioni non è disponibile: puoi indicarla tu." : "Nessuna espansione nell'elenco."), ul,
+      h("div", { className: "btns" }, h("button", { type: "button", className: "ghost", onclick: () => { $("#detail").close(); openEdit({ name: "", parent: g.id }, true); } }, icon("edit"), "Scrivi a mano")));
+  };
+  paint(); more.append(h("div", { className: "btns" }, h("button", { type: "button", className: "ghost", onclick: (e) => show(e.currentTarget) }, icon("plus"), "Aggiungi espansioni")));
+  box.append(head, mine, more); return box;
 }
 
 /* ---------- aggiungi e modifica ---------- */
+const FIELDS = ["name", "minPlayers", "maxPlayers", "minAge", "minTime", "maxTime", "rating"];
 let draft = null; // { game, cover: Blob | null | undefined, isNew, session }
 function paintDraft() {
   const g = draft.game, src = draft.cover ? (draft.src ??= URL.createObjectURL(draft.cover)) : draft.cover === undefined && !draft.isNew ? coverSrc(g) : g.thumbUrl;
@@ -182,13 +229,17 @@ function draftCover(blob, remote = {}) {
 }
 function fillForm(g, onlyEmpty) {
   const f = $("#e-form").elements;
-  for (const k of ["name", "minPlayers", "maxPlayers", "minAge", "minTime", "maxTime"]) if (!onlyEmpty || !f[k].value) f[k].value = g[k] ?? "";
+  for (const k of FIELDS) if (!onlyEmpty || !f[k].value) f[k].value = g[k] ?? "";
   if (!onlyEmpty || !f.level.value) f.level.value = levelOf(g.weight) ?? "";
 }
-function openEdit(g, isNew = false) {
+// base: gioco base del catalogo non ancora nella collezione, da aggiungere insieme all'espansione
+function openEdit(g, isNew = false, base = null) {
+  const sel = $("#e-form").elements.parent, own = g.id ? kids(g.id).length : 0;
   draft = { game: { ...g }, cover: undefined, isNew, touched: false };
   $("#e-title").textContent = isNew ? "Nuovo gioco" : "Modifica gioco"; $("#e-save").textContent = isNew ? "Aggiungi alla collezione" : "Salva"; $("#e-save").disabled = false;
-  $("#e-status").textContent = ""; $("#e-choices").hidden = true; $("#e-form").reset(); fillForm(g); paintDraft(); $("#edit").showModal(); $("#edit").scrollTop = 0;
+  $("#e-status").textContent = ""; $("#e-choices").hidden = true; $("#e-form").reset(); fillForm(g);
+  sel.replaceChildren(option("", "Nessuno: è un gioco a sé"), ...(base ? [option("+", base.name + " (da aggiungere)")] : []), ...(own ? [] : groupGames(games).map((x) => x.g).filter((x) => x.id !== g.id && !x.parent).sort((a, b) => a.name.localeCompare(b.name, "it")).map((x) => option(x.id, x.name))));
+  sel.value = base ? "+" : g.parent ?? ""; if (sel.selectedIndex < 0) sel.value = ""; sel.disabled = !!own; draft.base = base; paintDraft(); $("#edit").showModal(); $("#edit").scrollTop = 0;
 }
 // unisce catalogo e web; il web si consulta solo se il catalogo non conosce il titolo
 async function lookup(name) {
@@ -220,8 +271,8 @@ $("#edit").addEventListener("close", () => { if (draft?.src) URL.revokeObjectURL
 $("#e-form").onsubmit = async (e) => {
   e.preventDefault(); const me = draft, f = e.target.elements, st = $("#e-status"); if (!me || $("#e-save").disabled) return;
   if (!f.name.value.trim()) { st.textContent = "Manca il titolo."; f.name.focus(); return; }
-  const bad = ["minPlayers", "maxPlayers", "minAge", "minTime", "maxTime"].map((k) => f[k]).find((x) => !x.validity.valid);
-  if (bad) { st.textContent = `Controlla «${bad.parentNode.firstChild.textContent}»: serve un numero intero positivo.`; bad.focus(); return; }
+  const bad = FIELDS.slice(1).map((k) => f[k]).find((x) => !x.validity.valid);
+  if (bad) { st.textContent = `Controlla «${bad.parentNode.firstChild.textContent}»: ${bad.name === "rating" ? "da 1 a 10." : "serve un numero intero positivo."}`; bad.focus(); return; }
   $("#e-save").disabled = true;
   try {
     // titolo scritto a mano, senza copertina scelta: la cerca da sola
@@ -232,13 +283,17 @@ $("#e-form").onsubmit = async (e) => {
       if (hit) { adopt(hit); Object.assign(me.game, { thumbUrl: hit.thumbUrl, coverUrl: hit.coverUrl }); }
     }
     const lv = f.level.value === "" ? null : Number(f.level.value), old = me.game;
-    const g = cleanGame({ ...old, ...Object.fromEntries(["name", "minPlayers", "maxPlayers", "minAge", "minTime", "maxTime"].map((k) => [k, f[k].value])),
+    const g = cleanGame({ ...old, ...Object.fromEntries(FIELDS.map((k) => [k, f[k].value])), parent: f.parent.value === "+" ? await ensureBase(me.base) : f.parent.value,
       weight: lv === null ? null : lv === levelOf(old.weight) ? old.weight : LEVELS[lv].value, id: old.id ?? newId(), added: old.added || Date.now() });
     if (me.isNew) await addGame(g, me.cover);
     else { g.fav = games.find((x) => x.id === g.id)?.fav ?? g.fav; await put(g, me.touched ? me.cover : undefined); $("#edit").close(); renderList(); toast("Modifiche salvate"); }
   } catch (err) { $("#e-save").disabled = false; st.textContent = ""; failed(err); }
 };
 const owned = (g) => games.find((x) => (g.bgg && x.bgg === g.bgg) || norm(x.name) === norm(g.name));
+async function ensureBase(b) {
+  const have = groupGames(games).find((x) => x.g.bgg === b.bgg); if (have) return have.g.id;
+  const g = cleanGame({ ...(await catalogGame(b.bgg)), id: newId(), added: Date.now() }); await put(g); return g.id;
+}
 async function addGame(g, cover) {
   await put(g, cover); if ($("#edit").open) $("#edit").close();
   burst(innerWidth / 2, innerHeight / 2, SUITS, 18); toast(`«${g.name}» aggiunto`, "Vedi", () => { resetFilters(); go("games"); });
@@ -248,12 +303,14 @@ async function addGame(g, cover) {
 let results = [], searchRun = 0, searchTimer;
 function paintResults() {
   const ul = $("#a-list"); ul.hidden = !results.length; ul.inert = false;
-  ul.replaceChildren(...results.map(({ game: g, main }) => {
-    const have = owned(g);
-    return h("li", {}, h("button", { type: "button", className: "pick", onclick: () => (have ? openDetail(have.id) : openEdit(g, true)) }, paintCover(h("div"), g.thumbUrl, g.name),
-      h("span", { className: "txt" }, h("b", {}, g.name), h("small", {}, [main && main !== g.name ? main : null, g.year].filter(Boolean).join(" · ")), facts(g))),
+  ul.replaceChildren(...results.map(({ game: g, main, bases }) => {
+    // espansione: si preferisce il gioco base già posseduto, altrimenti il più noto
+    const have = owned(g), base = bases && (bases.find((b) => groupGames(games).some((x) => x.g.bgg === b.bgg)) ?? bases[0]), baseOwned = base && groupGames(games).find((x) => x.g.bgg === base.bgg)?.g;
+    const edit = () => (base ? openEdit({ ...g, parent: baseOwned?.id }, true, baseOwned ? null : base) : openEdit(g, true));
+    return h("li", {}, h("button", { type: "button", className: "pick", onclick: () => (have ? openDetail(have.id) : edit()) }, paintCover(h("div"), g.thumbUrl, g.name),
+      h("span", { className: "txt" }, h("b", {}, g.name), h("small", {}, [base ? `Espansione di ${base.name}${baseOwned || have ? "" : ", aggiunto insieme"}` : main && main !== g.name ? main : null, g.year].filter(Boolean).join(" · ")), facts(g, !!base))),
     have ? h("span", { className: "have", title: "Già nella collezione" }, icon("check"), h("span", { className: "sr" }, "Già nella collezione"))
-      : h("button", { type: "button", className: "icon-btn add", "aria-label": `Aggiungi ${g.name}`, onclick: async (e) => { e.currentTarget.disabled = true; try { await addGame(cleanGame({ ...g, id: newId(), added: Date.now() })); } catch (x) { paintResults(); failed(x); } } }, icon("plus")));
+      : h("button", { type: "button", className: "icon-btn add", "aria-label": `Aggiungi ${g.name}`, onclick: async (e) => { e.currentTarget.disabled = true; try { await addGame(cleanGame({ ...g, parent: base ? await ensureBase(base) : null, id: newId(), added: Date.now() })); } catch (x) { paintResults(); failed(x); } } }, icon("plus")));
   }));
 }
 async function search(web) {
@@ -263,6 +320,7 @@ async function search(web) {
   if (!web) {
     st.textContent = "Cerco…"; let list = [], bad = false;
     try { list = await findInCatalog(q); } catch { bad = true; }
+    if (list.length < 20) try { list.push(...await findExpansionsByName(q, Math.min(8, 20 - list.length))); } catch { /* restano i giochi base */ }
     if (!fresh()) return;
     results = list; paintResults(); play($("#a-list"), "deal", 700); $("#a-web").hidden = false;
     st.textContent = list.length ? "Tocca un titolo per controllare i dati, oppure + per aggiungerlo subito." : bad ? "Catalogo non raggiungibile. Cerco su Wikipedia…" : "Non è nel catalogo. Cerco su Wikipedia…";
@@ -284,7 +342,7 @@ $("#a-manual").onclick = () => openEdit({ name: $("#a-q").value.trim() }, true);
 const size = (n) => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " kB" : dec(n / 1e6) + " MB");
 function renderStore() {
   const bytes = [...covers.values()].reduce((a, b) => a + b.size, 0), miss = missing().length;
-  $("#s-info").replaceChildren(h("b", {}, games.length === 1 ? "1 gioco" : `${games.length} giochi`), `, ${games.filter((g) => g.fav).length} preferiti, ${covers.size} copertine salvate${bytes ? ` (${size(bytes)})` : ""}.`, miss ? ` ${miss} da scaricare.` : "");
+  $("#s-info").replaceChildren(h("b", {}, games.length === 1 ? "1 titolo" : `${games.length} titoli`), ` (${plural(games.length - groupGames(games).length)}), ${games.filter((g) => g.fav).length} preferiti, ${covers.size} copertine salvate${bytes ? ` (${size(bytes)})` : ""}.`, miss ? ` ${miss} da scaricare.` : "");
   $("#s-covers").hidden = !miss; $("#s-export").disabled = !games.length; $("#s-motion").checked = document.documentElement.dataset.motion !== "off";
 }
 const asDataUrl = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
@@ -307,8 +365,9 @@ $("#s-file").onchange = async (e) => {
   let data; try { data = parseBackup(await file.text()); } catch (x) { toast(x.message); return; }
   if (!data.games.length) { toast("L'archivio non contiene giochi."); return; }
   // stesso gioco già presente (anche aggiunto a parte): la versione del file prende il suo posto
-  const taken = new Map(), blobs = new Map();
-  for (const g of data.games) { const from = g.id, twin = games.find((x) => x.id === g.id) ?? (g.bgg && games.find((x) => x.bgg === g.bgg)); if (twin) g.id = twin.id; taken.set(g.id, g); if (data.covers[from]) blobs.set(g.id, fromDataUrl(data.covers[from])); }
+  const taken = new Map(), blobs = new Map(), moved = new Map();
+  for (const g of data.games) { const from = g.id, twin = games.find((x) => x.id === g.id) ?? (g.bgg && games.find((x) => x.bgg === g.bgg)); if (twin) g.id = twin.id; moved.set(from, g.id); taken.set(g.id, g); if (data.covers[from]) blobs.set(g.id, fromDataUrl(data.covers[from])); }
+  for (const g of data.games) if (g.parent) { const p = moved.get(g.parent); g.parent = p && p !== g.id ? p : null; }
   const list = [...taken.values()], fresh = list.filter((g) => !games.some((x) => x.id === g.id)).length;
   if (list.length > fresh && !confirm(`${list.length - fresh} giochi sono già nella collezione: i loro dati saranno sostituiti con quelli del file. Continuare?`)) return;
   try { await store.saveMany(list, blobs); } catch (x) { failed(x); return; }

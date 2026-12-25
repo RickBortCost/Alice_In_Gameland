@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { indexCatalog, searchCatalog, filterGames, NO_FILTERS, levelOf, cleanGame, parseBackup, safeUrl, coverUrls } from "../site/logic.js";
+import { indexCatalog, searchCatalog, filterGames, groupGames, expansionsOf, searchExpansions, NO_FILTERS, levelOf, cleanGame, parseBackup, safeUrl, coverUrls } from "../site/logic.js";
 
 const rows = JSON.parse(readFileSync(new URL("../site/catalog.json", import.meta.url), "utf8")), index = indexCatalog(rows);
 assert.equal(rows.length, 10000);
@@ -18,9 +18,9 @@ assert.deepEqual(searchCatalog(index, "zzqqxx"), []);
 
 assert.deepEqual([null, 1, 1.49, 1.5, 2.25, 3, 3.75, 5].map(levelOf), [null, 0, 0, 1, 2, 3, 4, 4]);
 
-const g = (name, minPlayers, maxPlayers, minAge, weight) => ({ name, minPlayers, maxPlayers, minAge, weight, added: 0 });
+const g = (name, minPlayers, maxPlayers, minAge, weight) => ({ id: name, name, minPlayers, maxPlayers, minAge, weight, added: 0 });
 const games = [g("Uno", 2, 10, 6, 1.1), g("Scacchi", 2, 2, 6, 3.6), g("Azul", 2, 4, 8, 1.8), g("Ignoto", null, null, null, null), g("Solo minimo", 3, null, 8, 1.8)];
-const f = (x) => { const r = filterGames(games, { ...NO_FILTERS, ...x }); return [r.list.map((y) => y.name).join(), r.unknown]; };
+const f = (x) => { const r = filterGames(groupGames(games), { ...NO_FILTERS, ...x }); return [r.list.map((y) => y.g.name).join(), r.unknown]; };
 assert.deepEqual(f({}), ["Azul,Ignoto,Scacchi,Solo minimo,Uno", 0]);
 assert.deepEqual(f({ players: 3 }), ["Azul,Solo minimo,Uno", 1]);
 assert.deepEqual(f({ players: 9 }), ["Uno", 1]);
@@ -28,7 +28,18 @@ assert.deepEqual(f({ age: 6 }), ["Scacchi,Uno", 1]);
 assert.deepEqual(f({ level: 1 }), ["Azul,Solo minimo", 1]);
 assert.deepEqual(f({ q: "az", players: 2 }), ["Azul", 0]);
 
-assert.equal(cleanGame({ name: "  " }), null);
+// espansioni
+const ex = JSON.parse(readFileSync(new URL("../site/expansions.json", import.meta.url), "utf8")), ids = new Set(rows.map((r) => String(r[0])));
+for (const [id, l] of Object.entries(ex.base)) { assert.ok(ids.has(id)); assert.ok(l.every((i) => ex.list[i])); }
+for (const r of ex.list) assert.ok(r[3] >= 1 && r[3] <= 10, r[1]);
+const wing = expansionsOf(ex, 266192); assert.equal(wing[0].name, "Wingspan: European Expansion"); assert.ok(wing[0].rating > 8); assert.equal(safeUrl(wing[0].coverUrl), wing[0].coverUrl);
+assert.deepEqual(expansionsOf(ex, 1e9), []); assert.ok(searchExpansions(ex, "inns cathedrals")[0].bases.includes(822));
+const tree = groupGames([{ id: "b", name: "Base", minPlayers: 2, maxPlayers: 4, added: 0 }, { id: "e", name: "Mare", parent: "b", maxPlayers: 6 }, { id: "n", name: "Vento", parent: "b" }, { id: "s", name: "Nipote", parent: "e", added: 0 }, { id: "o", name: "Orfana", parent: "zz", added: 0 }]);
+assert.deepEqual(tree.map((x) => [x.g.id, x.exp.map((e) => e.id).join()]), [["b", "e,n"], ["s", ""], ["o", ""]]);
+const t = (x) => filterGames(tree, { ...NO_FILTERS, ...x }).list.map((y) => y.g.id + (y.open ? "+" : "")).join();
+assert.equal(t({ players: 3 }), "b"); assert.equal(t({ players: 6 }), "b+"); assert.equal(t({ q: "mare" }), "b+"); assert.equal(t({ players: 7 }), "");
+
+assert.equal(cleanGame({ name: "  " }), null); assert.equal(cleanGame({ id: "a", parent: "a", name: "A" }).parent, null);
 const c = cleanGame({ id: "a", name: "X", minPlayers: "5", maxPlayers: "2", weight: 9, thumbUrl: "javascript:alert(1)", coverUrl: "https://evil.example/x.jpg", extra: 1 });
 assert.deepEqual([c.minPlayers, c.maxPlayers, c.weight, c.thumbUrl, c.coverUrl, "extra" in c], [2, 5, null, null, null, false]);
 assert.throws(() => parseBackup("ciao")); assert.throws(() => parseBackup('{"app":"altro","games":[]}'));

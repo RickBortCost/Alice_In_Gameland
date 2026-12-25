@@ -80,13 +80,25 @@ main { max-width: 1100px; margin: 0 auto; padding: 6px 20px 130px; view-transiti
 .cover.blank b { font-size: 46cqw; font-weight: 800; line-height: 1; } .cover.blank i { position: absolute; right: 8%; bottom: 4%; font-style: normal; font-size: 18cqw; opacity: .8; }
 .c0 { background: linear-gradient(135deg, #4338ca, #7c3aed); } .c1 { background: linear-gradient(135deg, #be123c, #db2777); } .c2 { background: linear-gradient(135deg, #0f766e, #0891b2); } .c3 { background: linear-gradient(135deg, #b45309, #dc2626); }
 .nm { padding: 2px 4px 0; font-weight: 650; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.facts { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 0 4px; margin-top: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 0 4px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .facts > span { display: inline-flex; gap: 4px; align-items: center; } .facts .ic { width: 16px; height: 16px; }
 .pips { display: inline-flex; gap: 3px; } .pips i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
 .pips.l0 .on { background: #10b981; } .pips.l1 .on { background: #84cc16; } .pips.l2 .on { background: #f59e0b; } .pips.l3 .on { background: #f97316; } .pips.l4 .on { background: #e11d48; }
 .star { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: var(--glass); color: var(--muted); }
 .game .star { position: absolute; right: 3px; top: calc(100cqi - 8px); background: none; } .game .nm { margin-right: 32px; }
 .star[aria-pressed="true"] { color: var(--star); } .star[aria-pressed="true"] .ic { fill: currentColor; }
+/* espansioni come sottocartelle */
+.cards { grid-auto-flow: dense; }
+.has-exp { display: flex; flex-direction: column; } .has-exp .open { flex: 1; height: auto; border-radius: 18px 18px 0 0; }
+.folder { display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 12px; margin-top: -1px; border: 1px solid var(--line); border-radius: 0 0 18px 18px; background: var(--chip); color: var(--accent); font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+.folder .ic { width: 18px; height: 18px; } .folder::after { content: ""; width: 7px; height: 7px; margin-left: auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .25s var(--spring); }
+.folder[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); } .folder[aria-expanded="true"] .ic { fill: currentColor; fill-opacity: .25; }
+.sub { grid-column: 1 / -1; min-width: 0; padding: 4px 12px 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--chip); } .sub b { color: var(--text); }
+.tree { text-align: left; } .tree .cover { border-radius: 10px; } .vote { font-weight: 600; color: var(--text); }
+.d-exp { margin-top: 18px; padding-top: 4px; border-top: 1px solid var(--line); text-align: left; } .d-exp h3 { display: flex; gap: 8px; align-items: center; font-size: 16px; margin: 12px 0 10px; } .d-exp h3 .ic { color: var(--accent); }
+.crumb { display: inline-flex; gap: 6px; align-items: center; margin: 12px 0 -10px; text-align: left; } .crumb .ic { width: 18px; height: 18px; }
+.d-cover .tiny img { width: 128px; height: 128px; } /* miniature da 64 px: non si ingrandiscono troppo */
+.unfold { animation: unfold .4s var(--spring); transform-origin: top; } @keyframes unfold { from { opacity: 0; transform: translateY(-18px) scaleY(.7); } }
 .empty { text-align: center; color: var(--muted); padding: 40px 16px; } .empty h2 { color: var(--text); font-size: 22px; margin: 18px 0 4px; } .empty p { margin: 6px 0 18px; }
 .fan { height: 120px; display: grid; place-items: center; margin-bottom: 12px; }
 .fan i { grid-area: 1 / 1; width: 66px; height: 92px; border-radius: 10px; display: grid; place-items: center; font-style: normal; font-size: 34px; color: #fff; border: 3px solid var(--card); box-shadow: var(--sh2); transform-origin: 50% 130%; transform: rotate(var(--a)); animation: fan .7s var(--spring) backwards, sway 4s .8s ease-in-out infinite; }
