@@ -3,14 +3,18 @@ import { indexCatalog, searchCatalog, rowToGame, searchExpansions, expansionsOf,
 
 const once = (file, prepare) => { let p; return () => (p ??= fetch(file).then((r) => { if (!r.ok) throw new Error(file + " " + r.status); return r.json(); }).then(prepare).catch((e) => { p = null; throw e; })); };
 export const loadCatalog = once("catalog.json", indexCatalog);
+const loadMore = once("catalog-more.json", indexCatalog);
+let everything;
+// catalogo completo: i 10.000 più noti si caricano subito, gli altri quando si apre «Aggiungi»
+export const loadAll = () => (everything ??= Promise.all([loadCatalog(), loadMore()]).then(([a, b]) => [...a, ...b]).catch((e) => { everything = null; throw e; }));
 export const loadExpansions = once("expansions.json", (d) => d);
-export const catalogGame = async (bgg) => { const x = (await loadCatalog()).find((g) => g.row[0] === bgg); return x ? rowToGame(x.row) : null; };
+export const catalogGame = async (bgg) => { const x = (await loadAll()).find((g) => g.row[0] === bgg); return x ? rowToGame(x.row) : null; };
 export const findExpansions = async (bgg) => expansionsOf(await loadExpansions(), bgg);
 export async function findExpansionsByName(q, limit) {
-  const [data, cat] = await Promise.all([loadExpansions(), loadCatalog()]), rank = new Map(cat.map((x, i) => [x.row[0], i]));
+  const [data, cat] = await Promise.all([loadExpansions(), loadAll()]), rank = new Map(cat.map((x, i) => [x.row[0], i]));
   return searchExpansions(data, q, limit).map(({ game, bases }) => ({ game, bases: bases.sort((a, b) => rank.get(a) - rank.get(b)).map((id) => ({ bgg: id, name: cat[rank.get(id)].row[1] })) }));
 }
-export const findInCatalog = async (q, limit) => searchCatalog(await loadCatalog(), q, limit);
+export const findInCatalog = async (q, limit, all) => searchCatalog(await (all ? loadAll() : loadCatalog()), q, limit);
 
 async function api(host, params) {
   const url = `https://${host}/w/api.php?` + new URLSearchParams({ format: "json", formatversion: "2", origin: "*", ...params });
@@ -33,7 +37,7 @@ export async function findOnWeb(query) {
   }
   if (!found.size) return [];
   const { entities = {} } = await api("www.wikidata.org", { action: "wbgetentities", ids: [...found.keys()].slice(0, 50).join("|"), props: "claims|descriptions", languages: "it|en" });
-  const cat = await loadCatalog().catch(() => []), words = norm(query).split(" "), out = [];
+  const cat = await loadAll().catch(() => loadCatalog()).catch(() => []), words = norm(query).split(" "), out = [];
   for (const [id, f] of found) {
     const c = entities[id]?.claims, desc = Object.values(entities[id]?.descriptions ?? {}).map((d) => d.value).join(" ");
     if (!c?.P2339 && !c?.P1872 && !/gioco (da|di)|board ?game|card game|tabletop|party game|dice game/i.test(desc)) continue;

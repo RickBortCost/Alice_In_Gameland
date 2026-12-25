@@ -66,6 +66,29 @@ await page.click('.sub .pick:has-text("Mia espansione")'); assert.doesNotMatch(a
 await page.waitForSelector("#toast >> text=e 2 espansioni eliminati"); assert.equal((await names(page)).length, 4); await page.click("#toast >> text=Annulla"); await page.waitForSelector('.folder:has-text("2 espansioni")');
 await add(page, "inns cathedrals"); await tab(page, "games"); assert.ok((await names(page)).includes("Carcassonne")); assert.equal(await page.locator(".folder").count(), 2);
 
+// titolo presente solo nel catalogo esteso, messo nei desideri e poi spostato
+await tab(page, "games"); await page.click("#views >> text=Desideri"); await page.click("text=Aggiungi un desiderio"); await page.waitForSelector("#tab-add.active");
+await page.fill("#a-q", "hive pocket"); await page.click('[aria-label="Aggiungi Hive Pocket"]'); await page.locator("#a-list .have").first().waitFor();
+await tab(page, "games"); assert.deepEqual(await names(page), ["Hive Pocket"]); await page.click("#views >> text=Collezione"); await page.waitForSelector('.game:has-text("Carcassonne")'); assert.ok(!(await names(page)).includes("Hive Pocket"));
+await page.click("#views >> text=Desideri"); await page.click('.open:has-text("Hive Pocket")'); await page.click("#detail >> text=Ora ce l'ho"); await page.waitForSelector("#detail >> text=Registra partita");
+
+// prestito e partita
+await page.click("#detail >> text=Presta"); await page.click("#l-form [type=submit]"); assert.match(await page.textContent("#l-status"), /a chi/); await page.fill("#l-form [name=to]", "Zia Pina"); await page.click("#l-form [type=submit]"); await page.waitForSelector("#detail >> text=Prestato a Zia Pina");
+await page.click("#detail >> text=Registra partita"); for (const n of ["Ada", "Ugo"]) { await page.fill("[name=person]", n); await page.click("#y-add"); } await page.click("#y-won >> text=Ugo"); await page.fill("#y-form [name=mine]", "8"); await page.click("text=Salva partita");
+await page.waitForSelector("#detail >> text=1 partita"); assert.match(await page.textContent("#detail"), /Il mio voto8,0 su 10/); await page.click("#detail [data-close]");
+await page.click("#views >> text=Partite"); await page.waitForSelector("#plays .playrow"); assert.match(await page.textContent("#plays"), /Vittorie: Ugo 1/);
+await page.click("#views >> text=Collezione"); await page.waitForSelector(".game"); await page.selectOption("#f-place", "lent"); assert.deepEqual(await names(page), ["Hive Pocket"]); await page.click("#f-reset");
+await page.selectOption("#f-time", "45"); assert.deepEqual(await names(page), ["Azul bello", "Carcassonne", "Dobble"]); await page.click("#f-reset");
+
+// cosa giochiamo: solo giochi in casa e adatti
+await page.click("#pick-btn"); await page.selectOption("#p-form [name=players]", "2"); await page.selectOption("#p-form [name=time]", "30"); await page.click("#p-go"); await page.waitForSelector("#p-out .drawn h3"); assert.equal(await page.textContent("#p-out h3"), "Dobble");
+await page.selectOption("#p-form [name=time]", "45"); const drawn = new Set(); for (let i = 0; i < 3; i++) { await page.click("#p-go"); await page.waitForSelector("#p-out .deck"); await page.waitForSelector("#p-out .drawn h3"); drawn.add(await page.textContent("#p-out h3")); } assert.equal(drawn.size, 3);
+await page.click("#pick [data-close]");
+
+// promemoria della copia: compare dopo diverse modifiche, sparisce quando si salva
+assert.ok(await page.isVisible("#nudge")); await Promise.all([page.waitForEvent("download"), page.click("#n-save")]); await page.waitForSelector("#nudge", { state: "hidden" });
+await page.click('.open:has-text("Hive Pocket")'); await page.click("#detail >> text=Restituito"); await page.waitForSelector("#detail >> text=Presta"); await page.click("#detail [data-close]");
+
 // opzioni: i colori scelti si applicano subito e restano
 const css = (p, v) => p.evaluate((x) => getComputedStyle(document.documentElement).getPropertyValue(x).trim(), v), pick = (p, id, v) => p.$eval(id, (e, x) => { e.value = x; e.dispatchEvent(new Event("input", { bubbles: true })); }, v);
 await tab(page, "options"); const original = await css(page, "--accent"); await page.click("#o-presets >> text=Regina di Cuori"); assert.equal(await css(page, "--accent"), "#be123c");
@@ -74,15 +97,15 @@ await page.reload(); await page.waitForSelector("body[data-ready]"); assert.equa
 await tab(page, "options"); await page.click("#o-reset"); assert.equal(await css(page, "--accent"), original); await pick(page, "#o-main", "#15803d"); const green = await css(page, "--accent"); assert.notEqual(green, original); await tab(page, "games");
 
 // tutto resta dopo la ricarica
-await page.reload(); await page.waitForSelector("body[data-ready]"); const all = await names(page); assert.equal(all.length, 6); assert.equal(await page.locator(".folder").count(), 2);
+await page.reload(); await page.waitForSelector("body[data-ready]"); const all = await names(page); assert.equal(all.length, 7); assert.equal(await page.locator(".folder").count(), 2);
 assert.equal(await page.getAttribute('[aria-label="Preferito: Azul bello"]', "aria-pressed"), "true");
 
 // archivio completo su file e ripristino su un altro dispositivo
-await tab(page, "store"); assert.match(await page.textContent("#s-info"), /9 titoli \(3 espansioni\), 1 preferiti, /);
+await tab(page, "store"); assert.match(await page.textContent("#s-info"), /10 titoli \(3 espansioni\), 1 preferiti, /);
 const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#s-export")]), file = await dl.path(), data = JSON.parse(await readFile(file, "utf8"));
-assert.equal(data.games.length, 9); assert.equal(Object.keys(data.covers).length, 8);
+assert.equal(data.games.length, 10); assert.equal(data.games.find((g) => g.name === "Hive Pocket").plays[0].won[0], "Ugo"); assert.equal(Object.keys(data.covers).length, 9);
 const other = await start({ reducedMotion: "reduce", viewport: { width: 1280, height: 800 } }); await tab(other.page, "store");
-await other.page.setInputFiles("#s-file", { name: "a.json", mimeType: "application/json", buffer: await readFile(file) }); await other.page.waitForSelector("#s-info >> text=9 titoli");
+await other.page.setInputFiles("#s-file", { name: "a.json", mimeType: "application/json", buffer: await readFile(file) }); await other.page.waitForSelector("#s-info >> text=10 titoli");
 await other.page.reload(); await other.page.waitForSelector("body[data-ready]"); assert.deepEqual(await names(other.page), all); assert.equal(await css(other.page, "--accent"), green); assert.equal(await other.page.locator(".folder").count(), 2);
 
 // etichetta e valore dei filtri non si sovrappongono, anche con testo ingrandito

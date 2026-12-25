@@ -8,11 +8,15 @@ self.addEventListener("activate", (e) => e.waitUntil(caches.keys()
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url); if (e.request.method !== "GET" || url.origin !== location.origin) return;
   // file grandi che cambiano solo con una nuova versione: prima la copia salvata
-  const big = /(catalog|expansions)\.json$|\.woff2$/.test(url.pathname);
+  const big = /(catalog|catalog-more|expansions)\.json$|\.woff2$/.test(url.pathname);
   e.respondWith((async () => {
     const cache = await caches.open(CACHE), hit = () => cache.match(e.request, { ignoreSearch: true });
     if (big) { const h = await hit(); if (h) return h; }
-    try { return await fetch(e.request, big ? {} : { signal: AbortSignal.timeout(5000) }); }
+    try {
+      const res = await fetch(e.request, big ? {} : { signal: AbortSignal.timeout(5000) });
+      if (big && res.ok) e.waitUntil(cache.put(e.request, res.clone()));
+      return res;
+    }
     catch (err) { const h = await hit(); if (h) return h; throw err; }
   })());
 });
