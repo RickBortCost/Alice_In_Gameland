@@ -1,0 +1,12 @@
+{
+  "name": "alice-in-gameland",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8000 -d site",
+    "test": "node tests/unit.mjs && node tests/smoke.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": { "playwright": "1.63.0" }
+}
