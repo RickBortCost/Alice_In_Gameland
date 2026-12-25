@@ -78,6 +78,9 @@ const other = await start({ reducedMotion: "reduce", viewport: { width: 1280, he
 await other.page.setInputFiles("#s-file", { name: "a.json", mimeType: "application/json", buffer: await readFile(file) }); await other.page.waitForSelector("#s-info >> text=9 titoli");
 await other.page.reload(); await other.page.waitForSelector("body[data-ready]"); assert.deepEqual(await names(other.page), all); assert.equal(await other.page.locator(".folder").count(), 2);
 
-for (const w of [320, 390, 768]) { await page.setViewportSize({ width: w, height: 800 }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scorrimento orizzontale a " + w); }
+// etichetta e valore dei filtri non si sovrappongono, anche con testo ingrandito
+await tab(page, "games");
+for (const size of ["", "24px"]) assert.ok(await page.evaluate((z) => { document.querySelectorAll(".selects span").forEach((s) => { s.style.fontSize = z; }); return [...document.querySelectorAll(".selects label")].every((l) => l.children[0].getBoundingClientRect().bottom <= l.children[1].getBoundingClientRect().top + 0.5 && getComputedStyle(l.children[1]).appearance === "none"); }, size));
+for (const w of [320, 390, 768]) { await page.setViewportSize({ width: w, height: 800 }); await page.waitForFunction(() => !document.querySelector(".deal")); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scorrimento orizzontale a " + w); }
 assert.deepEqual([...errors, ...other.errors], []);
 await ctx.close(); await browser.close(); server.close(); console.log("Test dell'interfaccia: ok");
