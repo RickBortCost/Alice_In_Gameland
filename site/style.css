@@ -59,12 +59,14 @@ main { max-width: 1100px; margin: 0 auto; padding: 6px 20px 130px; view-transiti
   background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e9bb5' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") 14px 50% / 20px no-repeat; }
 .qsearch input::placeholder { color: var(--muted); }
 .qsearch input:focus, .field :is(input, select):focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 4px rgb(99 102 241 / .18); }
+/* menu senza stile nativo: Safari su iPhone ne ignora la spaziatura e il valore finiva sotto l'etichetta */
+select, input[type="search"] { -webkit-appearance: none; appearance: none; }
 .selects { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 @media (max-width: 720px) { .selects { grid-template-columns: 1fr 1fr; } }
 .selects label { position: relative; display: block; min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--sh1); transition: border-color .15s, background .15s; }
 .selects label.on { border-color: var(--accent); background: var(--chip); }
-.selects span { position: absolute; left: 12px; top: 6px; font-size: 11.5px; color: var(--muted); pointer-events: none; }
-.selects select { width: 100%; padding: 22px 8px 6px; border: 0; border-radius: 12px; background: transparent; font-weight: 600; font-size: 16px; padding-left: 8px; text-overflow: ellipsis; }
+.selects span { display: block; padding: 7px 12px 0; font-size: 11.5px; line-height: 1.3; color: var(--muted); }
+.selects select { display: block; width: 100%; min-height: 40px; margin: 0; padding: 2px 32px 8px 12px; border: 0; border-radius: 12px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e9bb5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 10px top 9px / 16px no-repeat; font-weight: 600; font-size: 16px; line-height: 1.4; text-overflow: ellipsis; }
 .selects option { background: var(--card); color: var(--text); }
 .count { margin: 12px 0; min-height: 20px; }
 .linkbtn { border: 0; background: none; padding: 8px 4px; margin: -8px 0; color: var(--accent); font-weight: 600; }
@@ -134,6 +136,7 @@ dialog::backdrop { background: rgb(7 11 22 / .55); backdrop-filter: blur(3px); }
 .e-tools .linkbtn { margin: 0; }
 .choices { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; } .choices button { flex: 0 0 92px; min-width: 0; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--card2); } .choices small { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .field { display: grid; gap: 4px; margin: 10px 0 0; font-size: 13px; color: var(--muted); } .field input, .field select { width: 100%; min-width: 0; height: 44px; padding: 0 12px; font-size: 16px; color: var(--text); border: 1px solid var(--line); border-radius: 12px; background: var(--card2); }
+.field select { padding-right: 34px; background: var(--card2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e9bb5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 12px center / 16px no-repeat; text-overflow: ellipsis; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; align-items: end; }
 .toast { position: fixed; z-index: 70; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); display: flex; gap: 12px; align-items: center; width: max-content; max-width: calc(100vw - 28px); padding: 11px 18px; border-radius: 14px; background: #111a2e; color: #fff; box-shadow: var(--sh2); opacity: 0; visibility: hidden; transform: translate(-50%, 24px) rotate(-2deg); transition: transform .3s var(--spring), opacity .2s, visibility .2s; }
 .toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); } .toast .linkbtn { color: #a5b4fc; }
