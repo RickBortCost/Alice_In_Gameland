@@ -14,8 +14,11 @@ export const levelOf = (w) => (w ? LEVELS.findIndex((l) => w < l.max) : null);
 export const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 /* ---------- catalogo ---------- */
+// miniatura da 64 px: l'unica disponibile per espansioni e titoli meno noti
+const microUrl = (c) => `https://cf.geekdo-images.com/${c[0]}__micro/img/${c[1]}/fit-in/64x64/filters:strip_icc()/pic${c[2]}.${c[3]}`;
 export function coverUrls(c) {
   if (!c) return { thumbUrl: null, coverUrl: null };
+  if (c.length === 4) { const url = microUrl(c); return { thumbUrl: url, coverUrl: url }; }
   const [token, thumb, orig, pic, ext, fmt] = c, base = "https://cf.geekdo-images.com/" + token;
   return {
     thumbUrl: `${base}__thumb/img/${thumb}/fit-in/200x150/filters:strip_icc()/pic${pic}.${ext}`,
@@ -49,10 +52,9 @@ export function searchCatalog(index, query, limit = 20) {
 }
 
 /* ---------- espansioni ---------- */
-// riga del file expansions.json → gioco; le miniature disponibili sono piccole (64 px)
+// riga del file expansions.json → gioco
 export function rowToExpansion(r) {
-  const c = r[4], url = c && `https://cf.geekdo-images.com/${c[0]}__micro/img/${c[1]}/fit-in/64x64/filters:strip_icc()/pic${c[2]}.${c[3]}`;
-  return { bgg: r[0], name: r[1], year: r[2], rating: r[3], thumbUrl: url, coverUrl: url };
+  return { bgg: r[0], name: r[1], year: r[2], rating: r[3], ...coverUrls(r[4]) };
 }
 export const expansionsOf = (data, bgg) => (Object.hasOwn(data.base, bgg) ? data.base[bgg].map((i) => rowToExpansion(data.list[i])) : []);
 // ogni risultato porta gli ID dei giochi base, dal più noto (order: ID del catalogo in ordine di popolarità)
@@ -74,9 +76,9 @@ export function groupGames(games) {
 }
 
 /* ---------- filtri ---------- */
-export const NO_FILTERS = { q: "", players: 0, age: 0, level: -1, sort: "name" };
+export const NO_FILTERS = { q: "", players: 0, age: 0, level: -1, time: 0, place: "", sort: "name" };
 // restituisce anche quanti giochi restano fuori solo perché manca il dato richiesto
-const FACTS = ["minPlayers", "maxPlayers", "minAge", "weight"];
+const FACTS = ["minPlayers", "maxPlayers", "minAge", "weight", "minTime", "maxTime"];
 export function filterGames(groups, f) {
   const q = norm(f.q); let unknown = 0;
   const named = (g) => !q || (" " + norm(g.name)).includes(" " + q);
@@ -90,10 +92,13 @@ export function filterGames(groups, f) {
     }
     if (f.age) { if (g.minAge == null) miss = true; else if (g.minAge > f.age) return false; }
     if (f.level >= 0) { const l = levelOf(g.weight); if (l == null) miss = true; else if (l !== f.level) return false; }
+    if (f.time) { const t = g.maxTime ?? g.minTime; if (t == null) miss = true; else if (t > f.time) return false; }
     return miss ? null : true;
   };
   // un gioco compare anche se corrisponde solo con una sua espansione; i dati che l'espansione non indica sono quelli del gioco base
   const list = groups.flatMap(({ g, exp }) => {
+    if (f.place === "home" && g.loan) return [];
+    if (f.place === "lent" && !g.loan && !exp.some((e) => e.loan)) return [];
     const hit = exp.filter(named); if (!named(g) && !hit.length) return [];
     const base = fits(g), withExp = exp.filter((e) => FACTS.some((k) => e[k] != null) && fits({ ...g, ...Object.fromEntries(FACTS.filter((k) => e[k] != null).map((k) => [k, e[k]])) }));
     if (base || withExp.length) return [{ g, exp, open: !named(g) || !base }];
@@ -105,9 +110,23 @@ export function filterGames(groups, f) {
     added: (a, b) => b.added - a.added,
     rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0),
     weight: (a, b) => (a.weight ?? 9) - (b.weight ?? 9),
+    played: (a, b) => (b.plays?.length ?? 0) - (a.plays?.length ?? 0),
+    dusty: (a, b) => (lastPlay(a) ?? "").localeCompare(lastPlay(b) ?? ""),
   };
   return { list: list.sort((a, b) => by[f.sort](a.g, b.g) || byName(a.g, b.g)), unknown };
 }
+
+/* ---------- partite e copia di sicurezza ---------- */
+export const lastPlay = (g) => (g.plays ?? []).reduce((m, p) => (m && m > p.date ? m : p.date), null);
+export function playLog(games) {
+  const log = games.flatMap((g) => (g.plays ?? []).map((p) => ({ ...p, game: g }))).sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at), wins = new Map(), people = new Map();
+  for (const p of log) { for (const n of p.won) wins.set(n, (wins.get(n) ?? 0) + 1); for (const n of p.who) people.set(n, (people.get(n) ?? 0) + 1); }
+  const rank = (m) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "it"));
+  return { log, wins: rank(wins), people: rank(people).map(([n]) => n) };
+}
+const DAY = 864e5;
+// promemoria: mai salvato con almeno 5 modifiche, oppure modifiche e ultima copia più vecchia di 30 giorni
+export const needsBackup = ({ titles, changes, saved, snooze }, now) => titles > 0 && now >= (snooze || 0) && (saved ? changes > 0 && now - saved > 30 * DAY : changes >= 5);
 
 /* ---------- testi ---------- */
 const range = (a, b) => (a && b && a !== b ? `${a}–${b}` : String(a || b));
@@ -122,6 +141,12 @@ export function safeUrl(u) {
 }
 const int = (v, lo, hi) => { const n = Math.round(Number(v)); return v !== "" && v != null && Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const real = (v, lo, hi) => { const n = Number(v); return v !== "" && v != null && Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+const day = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
+export const people = (l) => [...new Map((Array.isArray(l) ? l : []).map((n) => String(n ?? "").trim().slice(0, 40)).filter(Boolean).map((n) => [n.toLowerCase(), n])).values()].slice(0, 99);
+function cleanPlay(p) {
+  const date = day(p?.date); if (!date) return null;
+  const who = people(p.who); return { date, at: int(p.at, 0, 1e14) ?? 0, who, won: people(p.won).filter((n) => who.includes(n)) };
+}
 const ident = (v) => (/^[\w-]{1,64}$/.test(v) ? String(v) : null);
 export function cleanGame(g) {
   const name = String(g?.name ?? "").trim().slice(0, 160); if (!name) return null;
@@ -132,7 +157,9 @@ export function cleanGame(g) {
     minTime: int(g.minTime, 1, 99999), maxTime: int(g.maxTime, 1, 99999),
     weight: real(g.weight, 1, 5), rating: real(g.rating, 1, 10),
     thumbUrl: safeUrl(g.thumbUrl), coverUrl: safeUrl(g.coverUrl),
-    fav: g.fav === true, photo: g.photo === true, added: int(g.added, 0, 1e14) ?? 0,
+    fav: g.fav === true, wish: g.wish === true, mine: real(g.mine, 1, 10),
+    loan: !g.wish && people([g.loan?.to]).length && day(g.loan.since) ? { to: people([g.loan.to])[0], since: g.loan.since } : null,
+    plays: (Array.isArray(g.plays) ? g.plays : []).map(cleanPlay).filter(Boolean).slice(0, 5000), photo: g.photo === true, added: int(g.added, 0, 1e14) ?? 0,
   };
   for (const [a, b] of [["minPlayers", "maxPlayers"], ["minTime", "maxTime"]]) if (out[a] && out[b] && out[a] > out[b]) [out[a], out[b]] = [out[b], out[a]];
   return out;

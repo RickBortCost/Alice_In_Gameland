@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { indexCatalog, searchCatalog, filterGames, groupGames, expansionsOf, searchExpansions, NO_FILTERS, levelOf, cleanGame, parseBackup, safeUrl, coverUrls } from "../site/logic.js";
+import { indexCatalog, searchCatalog, filterGames, groupGames, expansionsOf, searchExpansions, needsBackup, playLog, NO_FILTERS, levelOf, cleanGame, parseBackup, safeUrl, coverUrls } from "../site/logic.js";
 
 const rows = JSON.parse(readFileSync(new URL("../site/catalog.json", import.meta.url), "utf8")), index = indexCatalog(rows);
 assert.equal(rows.length, 10000);
@@ -29,7 +29,10 @@ assert.deepEqual(f({ level: 1 }), ["Azul,Solo minimo", 1]);
 assert.deepEqual(f({ q: "az", players: 2 }), ["Azul", 0]);
 
 // espansioni
-const ex = JSON.parse(readFileSync(new URL("../site/expansions.json", import.meta.url), "utf8")), ids = new Set(rows.map((r) => String(r[0])));
+const ex = JSON.parse(readFileSync(new URL("../site/expansions.json", import.meta.url), "utf8")), more = JSON.parse(readFileSync(new URL("../site/catalog-more.json", import.meta.url), "utf8")), ids = new Set([...rows, ...more].map((r) => String(r[0])));
+assert.ok(more.length > 30000); assert.equal(ids.size, rows.length + more.length);
+for (const r of more) { assert.equal(r.length, 12); if (r[10]) { const u = coverUrls(r[10]).coverUrl; assert.equal(safeUrl(u), u); } }
+assert.equal(searchCatalog(indexCatalog(more), "hive pocket")[0].game.name, "Hive Pocket");
 for (const [id, l] of Object.entries(ex.base)) { assert.ok(ids.has(id)); assert.ok(l.every((i) => ex.list[i])); }
 for (const r of ex.list) assert.ok(r[3] >= 1 && r[3] <= 10, r[1]);
 const wing = expansionsOf(ex, 266192); assert.equal(wing[0].name, "Wingspan: European Expansion"); assert.ok(wing[0].rating > 8); assert.equal(safeUrl(wing[0].coverUrl), wing[0].coverUrl);
@@ -38,6 +41,17 @@ const tree = groupGames([{ id: "b", name: "Base", minPlayers: 2, maxPlayers: 4, 
 assert.deepEqual(tree.map((x) => [x.g.id, x.exp.map((e) => e.id).join()]), [["b", "e,n"], ["s", ""], ["o", ""]]);
 const t = (x) => filterGames(tree, { ...NO_FILTERS, ...x }).list.map((y) => y.g.id + (y.open ? "+" : "")).join();
 assert.equal(t({ players: 3 }), "b"); assert.equal(t({ players: 6 }), "b+"); assert.equal(t({ q: "mare" }), "b+"); assert.equal(t({ players: 7 }), "");
+
+// durata, prestiti, partite, promemoria
+const box = groupGames([{ id: "a", name: "A", minTime: 20, maxTime: 30, added: 0, loan: { to: "Ada", since: "2026-01-01" } }, { id: "b", name: "B", minTime: 60, maxTime: null, added: 0, plays: [{ date: "2026-02-01", at: 1, who: ["Ada", "Ugo"], won: ["Ugo"] }] }, { id: "c", name: "C", added: 0 }]);
+const k = (x) => { const r = filterGames(box, { ...NO_FILTERS, ...x }); return r.list.map((y) => y.g.id).join("") + r.unknown; };
+assert.equal(k({ time: 30 }), "a1"); assert.equal(k({ time: 60 }), "ab1"); assert.equal(k({ place: "home" }), "bc0"); assert.equal(k({ place: "lent" }), "a0"); assert.equal(k({ sort: "played" }), "bac0"); assert.equal(k({ sort: "dusty" }), "acb0");
+assert.deepEqual(playLog(box.map((x) => x.g)).wins, [["Ugo", 1]]);
+const dirty = cleanGame({ id: "a", name: "A", mine: 11, loan: { to: " Ada ", since: "2026-13-45" }, plays: [{ date: "ieri" }, { date: "2026-01-02", who: ["Ada", "ada", "", 5], won: ["Eva", "Ada"] }] });
+assert.deepEqual([dirty.mine, dirty.loan, dirty.plays.length, dirty.plays[0].won.length <= 1], [null, null, 1, true]);
+assert.equal(cleanGame({ id: "a", name: "A", wish: true, loan: { to: "Ada", since: "2026-01-01" } }).loan, null);
+const DAY = 864e5, nb = (x) => needsBackup({ titles: 3, changes: 1, saved: 0, snooze: 0, ...x }, 100 * DAY);
+assert.deepEqual([nb({}), nb({ changes: 5 }), nb({ saved: 90 * DAY }), nb({ saved: 60 * DAY }), nb({ saved: 60 * DAY, changes: 0 }), nb({ changes: 9, snooze: 101 * DAY }), nb({ changes: 9, titles: 0 })], [false, true, false, true, false, false, false]);
 
 // colori: qualunque scelta resta leggibile
 const { palette, contrast, isDarkBg, cleanColors, colorsCss, PRESETS } = await import("../site/colors.js");

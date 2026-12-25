@@ -47,7 +47,7 @@ export function flyFrom(el, rect) {
 export function burst(x, y, symbols, n = 14) {
   if (!motionOn()) return;
   const box = document.createElement("div"); box.className = "burst"; box.setAttribute("aria-hidden", "true"); box.style.left = x + "px"; box.style.top = y + "px";
-  (document.querySelector("dialog[open]") ?? document.body).append(box);
+  ([...document.querySelectorAll("dialog[open]")].pop() ?? document.body).append(box);
   Promise.all(Array.from({ length: n }, (_, i) => {
     const e = document.createElement("i"), a = (i / n) * Math.PI * 2 + Math.random(), d = 50 + Math.random() * 90; e.textContent = symbols[i % symbols.length]; e.className = "s" + (i % 4); box.append(e);
     return e.animate([
