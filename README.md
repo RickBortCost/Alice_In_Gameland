@@ -20,7 +20,7 @@ Le copertine appartengono ai rispettivi editori. [wsrv.nl](https://wsrv.nl) le r
 
 ## Pubblicazione
 
-A ogni push su `main` il workflow `pages.yml` esegue i test, pubblica `site/` sul branch `gh-pages` e, se la versione in `package.json` è nuova, crea la release. Una sola volta: **Settings → Pages → Deploy from a branch → `gh-pages` / root**. Indirizzo: https://rickbortcost.github.io/Alice_In_Gameland/
+A ogni push su `main` il workflow `pages.yml` esegue i test, pubblica `site/` sul branch `gh-pages` e, se la versione in `package.json` è nuova, crea la release. Una sola volta, in **Settings → Pages**: «Deploy from a branch» → `gh-pages` / root, oppure «GitHub Actions». Indirizzo: https://rickbortcost.github.io/Alice_In_Gameland/
 
 ## Sviluppo
 
