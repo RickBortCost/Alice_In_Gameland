@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cf.geekdo-images.com https://wsrv.nl https://upload.wikimedia.org; font-src 'self'; connect-src 'self' https://wsrv.nl https://upload.wikimedia.org https://it.wikipedia.org https://en.wikipedia.org https://www.wikidata.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Alice in Gameland</title>
+  <meta name="description" content="La tua collezione di giochi da tavolo: copertine, preferiti, filtri per giocatori, età e difficoltà.">
+  <meta name="theme-color" content="#f3f5fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#070b16" media="(prefers-color-scheme: dark)">
+  <script src="theme-init.js"></script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Gameland">
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <linearGradient id="grad-stroke" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient>
+    <symbol id="i-games" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.8 2.9 5.8 6.4.9-4.6 4.5 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.700 9.500l6.400-.9Z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM2 4h20v4H2ZM10 12h4"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.500"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.500-3.500"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16ZM13 7l4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M4 20h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.500 12.500l5 5L19.500 7"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.930 4.930l1.410 1.410M17.660 17.660l1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/></symbol>
+    <symbol id="i-pawn" viewBox="100 40 312 420"><path d="M256 236c-60 0-150 34-150 74 0 26 40 30 78 26-6 40-40 72-52 104-4 14 4 22 18 22h64c14 0 20-8 26-20l16-34 16 34c6 12 12 20 26 20h64c14 0 22-8 18-22-12-32-46-64-52-104 38 4 78 0 78-26 0-40-90-74-150-74z"/><circle cx="256" cy="208" r="50"/><path d="M152 148h42l-8-86q70-20 140 0l-8 86h42v24H152z"/></symbol>
+  </defs></svg>
+
+  <header class="topbar">
+    <div class="brand"><img src="icon.svg" width="28" height="28" alt=""><h1>Alice in Gameland</h1></div>
+    <button class="icon-btn" id="theme-btn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-auto"/></svg></button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Sezioni">
+    <svg class="pawn" id="pawn" aria-hidden="true"><use href="#i-pawn"/></svg>
+    <button role="tab" id="t-games" data-tab="games" aria-controls="tab-games" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-games"/></svg><span>Giochi</span></button>
+    <button role="tab" id="t-favs" data-tab="favs" aria-controls="tab-favs" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span>Preferiti</span></button>
+    <button role="tab" id="t-add" data-tab="add" aria-controls="tab-add" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Aggiungi</span></button>
+    <button role="tab" id="t-store" data-tab="store" aria-controls="tab-store" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><span>Archivio</span></button>
+  </nav>
+
+  <main>
+    <div id="filters" class="filters" hidden>
+      <label class="qsearch"><span class="sr">Cerca nella collezione</span><input id="f-q" type="search" placeholder="Cerca nella collezione" autocomplete="off"></label>
+      <div class="selects">
+        <label><span>Giocatori</span><select id="f-players"><option value="0">Tutti</option></select></label>
+        <label><span>Età</span><select id="f-age"><option value="0">Tutte</option></select></label>
+        <label><span>Difficoltà</span><select id="f-level"><option value="-1">Tutte</option></select></label>
+        <label><span>Ordina per</span><select id="f-sort"><option value="name">Nome</option><option value="added">Ultimi aggiunti</option><option value="rating">Voto</option><option value="weight">Più facili</option></select></label>
+      </div>
+      <p class="meta count"><span id="count" role="status"></span> <button class="linkbtn" id="f-reset" type="button" hidden>Togli i filtri</button></p>
+    </div>
+
+    <section id="tab-games" class="panel active" role="tabpanel" aria-labelledby="t-games"><ul class="cards"></ul><div class="empty" hidden></div></section>
+    <section id="tab-favs" class="panel" role="tabpanel" aria-labelledby="t-favs"><ul class="cards"></ul><div class="empty" hidden></div></section>
+
+    <section id="tab-add" class="panel" role="tabpanel" aria-labelledby="t-add">
+      <h2>Aggiungi un gioco</h2>
+      <label class="qsearch"><span class="sr">Titolo del gioco</span><input id="a-q" type="search" placeholder="Titolo del gioco" autocomplete="off" enterkeyhint="search"></label>
+      <p class="meta" id="a-status" role="status">Copertina, giocatori, età e difficoltà si compilano da soli.</p>
+      <ul class="rows" id="a-list" hidden></ul>
+      <div class="btns"><button class="ghost" id="a-web" type="button" hidden><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Cerca su Wikipedia</button>
+        <button class="ghost" id="a-manual" type="button"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg><span>Scrivi i dati a mano</span></button></div>
+    </section>
+
+    <section id="tab-store" class="panel" role="tabpanel" aria-labelledby="t-store">
+      <h2>Archivio su questo dispositivo</h2>
+      <div class="card"><p id="s-info"></p>
+        <p class="meta">Giochi, foto e preferiti restano in questo browser e non vengono inviati a nessuno. Se cancelli i dati del browser si perdono: conserva una copia.</p>
+        <div class="btns"><button class="primary" id="s-export" type="button"><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>Salva tutto in un file</button>
+          <button class="ghost" id="s-import" type="button"><svg class="ic" aria-hidden="true"><use href="#i-up"/></svg>Ripristina da file</button>
+          <button class="ghost" id="s-covers" type="button" hidden>Scarica le copertine mancanti</button></div>
+        <input type="file" id="s-file" accept="application/json,.json" hidden>
+      </div>
+      <h2>Animazioni</h2>
+      <div class="card"><label class="check"><input type="checkbox" id="s-motion"> Animazioni e cambi di schermata</label></div>
+      <h2>Da dove arrivano i dati</h2>
+      <div class="card meta"><p>Copertine, difficoltà e voti: <a href="https://boardgamegeek.com" target="_blank" rel="noopener">BoardGameGeek</a>, dati del 2025 su 10.000 giochi e 12.000 espansioni (<a href="https://www.kaggle.com/datasets/bwandowando/boardgamegeek-board-games-reviews-jan-2025" target="_blank" rel="noopener">voti delle espansioni</a>, CC BY-NC-SA 4.0). I titoli che mancano si cercano su Wikipedia e Wikidata.</p>
+        <p>Le copertine sono dei rispettivi editori. Per ridurle e salvarle sul dispositivo si usa il servizio wsrv.nl, che riceve solo l'indirizzo dell'immagine.</p></div>
+    </section>
+  </main>
+
+  <dialog id="detail" class="detail" aria-labelledby="d-name"></dialog>
+
+  <dialog id="edit" aria-labelledby="e-title">
+    <form id="e-form" method="dialog" novalidate>
+      <div class="dlg-head"><h2 id="e-title"></h2><button class="icon-btn" type="button" data-close aria-label="Chiudi"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+      <div class="e-cover"><div class="cover" id="e-cover"></div>
+        <div class="e-tools"><button class="ghost" type="button" id="e-photo"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg>Usa una foto</button>
+          <button class="ghost" type="button" id="e-find"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>Cerca copertina</button>
+          <button class="linkbtn" type="button" id="e-none">Togli copertina</button></div></div>
+      <input type="file" id="e-file" accept="image/*" hidden>
+      <p class="meta" id="e-status" role="status"></p>
+      <div class="choices" id="e-choices" hidden></div>
+      <label class="field"><span>Titolo</span><input name="name" required maxlength="160" autocomplete="off"></label>
+      <div class="two"><label class="field"><span>Giocatori, minimo</span><input name="minPlayers" type="number" inputmode="numeric" min="1" max="999"></label>
+        <label class="field"><span>Giocatori, massimo</span><input name="maxPlayers" type="number" inputmode="numeric" min="1" max="999"></label>
+        <label class="field"><span>Età minima</span><input name="minAge" type="number" inputmode="numeric" min="1" max="99"></label>
+        <label class="field"><span>Difficoltà</span><select name="level"><option value="">Non indicata</option></select></label>
+        <label class="field"><span>Durata minima (min)</span><input name="minTime" type="number" inputmode="numeric" min="1"></label>
+        <label class="field"><span>Durata massima (min)</span><input name="maxTime" type="number" inputmode="numeric" min="1"></label>
+        <label class="field"><span>Voto, da 1 a 10</span><input name="rating" type="number" inputmode="decimal" min="1" max="10" step="0.1"></label>
+        <label class="field"><span>Espansione di</span><select name="parent"></select></label></div>
+      <button class="primary wide" type="submit" id="e-save"></button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
