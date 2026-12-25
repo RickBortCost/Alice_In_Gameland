@@ -8,7 +8,8 @@ Web app per gestire la propria collezione di giochi da tavolo, anche da telefono
 - **Preferiti**: la stella nell'elenco principale li raccoglie in una sezione dedicata.
 - **Filtri**: numero di giocatori, età, difficoltà (cinque livelli). I giochi senza il dato richiesto non compaiono e vengono contati.
 - **Archivio**: giochi, foto e preferiti restano nel browser (IndexedDB). «Salva tutto in un file» crea una copia completa, copertine comprese, da ripristinare su qualsiasi dispositivo.
-- **Animazioni**: si spengono in Archivio e rispettano «Riduci movimento».
+- **Opzioni**: colori della pagina (tavolozze pronte oppure principale, secondario e sfondo a scelta, corretti in automatico se illeggibili) e tema chiaro o scuro.
+- **Animazioni**: si spengono in Opzioni e rispettano «Riduci movimento».
 
 ## Dati
 

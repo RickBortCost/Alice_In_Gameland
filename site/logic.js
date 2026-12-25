@@ -1,4 +1,5 @@
 // Funzioni pure: catalogo, ricerca, filtri e controllo dei backup (provate in tests/unit.mjs)
+import { cleanColors } from "./colors.js";
 
 export const LEVELS = [
   { name: "Facilissimo", max: 1.5, value: 1.2 },
@@ -144,5 +145,5 @@ export function parseBackup(text) {
     const c = Object.hasOwn(d.covers ?? {}, g.id) ? d.covers[g.id] : null;
     if (typeof c === "string" && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(c)) covers[g.id] = c;
   }
-  return { games, covers };
+  return { games, covers, colors: cleanColors(d.colors) };
 }

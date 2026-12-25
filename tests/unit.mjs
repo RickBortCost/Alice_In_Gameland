@@ -39,6 +39,17 @@ assert.deepEqual(tree.map((x) => [x.g.id, x.exp.map((e) => e.id).join()]), [["b"
 const t = (x) => filterGames(tree, { ...NO_FILTERS, ...x }).list.map((y) => y.g.id + (y.open ? "+" : "")).join();
 assert.equal(t({ players: 3 }), "b"); assert.equal(t({ players: 6 }), "b+"); assert.equal(t({ q: "mare" }), "b+"); assert.equal(t({ players: 7 }), "");
 
+// colori: qualunque scelta resta leggibile
+const { palette, contrast, isDarkBg, cleanColors, colorsCss, PRESETS } = await import("../site/colors.js");
+const some = ["#000000", "#ffffff", "#ffff00", "#7f7f7f", "#003366", "#ff0000", "#00ff88", "#767676", "#f5deb3"];
+for (const bg of [null, ...some]) for (const main of [...some, ...PRESETS.map((p) => p.main)]) for (const dark of bg ? [isDarkBg(bg)] : [false, true]) {
+  const p = palette({ main, second: "#ffee00", bg }, dark), card = p.card ?? (dark ? "#0f1729" : "#ffffff"), at = [bg, main, dark].join();
+  for (const g of [card, p.chip]) assert.ok(contrast(p.accent, g) >= 4.5, "accento " + at);
+  for (const g of [p.g1, p.g3]) assert.ok(contrast("#ffffff", g) >= 4.5, "pulsante " + at);
+  if (bg) for (const g of [bg, card]) { assert.ok(contrast(p.text, g) >= 4.5, "testo " + at); assert.ok(contrast(p.muted, g) >= 4.5, "note " + at); }
+}
+assert.equal(cleanColors({ main: "red", second: "#000000" }), null); assert.equal(cleanColors({ main: "#ABCDEF", second: "#000000", bg: "url(x)" }).bg, null); assert.equal(colorsCss(null), "");
+
 assert.equal(cleanGame({ name: "  " }), null); assert.equal(cleanGame({ id: "a", parent: "a", name: "A" }).parent, null);
 const c = cleanGame({ id: "a", name: "X", minPlayers: "5", maxPlayers: "2", weight: 9, thumbUrl: "javascript:alert(1)", coverUrl: "https://evil.example/x.jpg", extra: 1 });
 assert.deepEqual([c.minPlayers, c.maxPlayers, c.weight, c.thumbUrl, c.coverUrl, "extra" in c], [2, 5, null, null, null, false]);

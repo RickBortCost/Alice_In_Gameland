@@ -1,6 +1,7 @@
 import * as store from "./store.js";
 import { LEVELS, levelOf, norm, filterGames, groupGames, NO_FILTERS, playersText, timeText, dec, cleanGame, parseBackup } from "./logic.js";
 import { loadCatalog, loadExpansions, catalogGame, findExpansions, findExpansionsByName, findInCatalog, findOnWeb, downloadCover, resized } from "./web.js";
+import { PRESETS, cleanColors, colorsCss } from "./colors.js";
 import { motionOn, setMotion, play, changeScreen, movePawn, flyFrom, burst } from "./motion.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -19,7 +20,7 @@ function icon(name) {
 }
 
 let games = [], covers = new Map(), urls = new Map(), tab = "games", filters = { ...NO_FILTERS };
-const ORDER = ["games", "favs", "add", "store"], SUITS = ["♠", "♥", "♣", "♦"];
+const ORDER = ["games", "favs", "add", "store", "options"], SUITS = ["♠", "♥", "♣", "♦"];
 const newId = () => crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
 
 /* ---------- messaggi ---------- */
@@ -343,7 +344,7 @@ const size = (n) => (n < 1e6 ? Math.max(1, Math.round(n / 1000)) + " kB" : dec(n
 function renderStore() {
   const bytes = [...covers.values()].reduce((a, b) => a + b.size, 0), miss = missing().length;
   $("#s-info").replaceChildren(h("b", {}, games.length === 1 ? "1 titolo" : `${games.length} titoli`), ` (${plural(games.length - groupGames(games).length)}), ${games.filter((g) => g.fav).length} preferiti, ${covers.size} copertine salvate${bytes ? ` (${size(bytes)})` : ""}.`, miss ? ` ${miss} da scaricare.` : "");
-  $("#s-covers").hidden = !miss; $("#s-export").disabled = !games.length; $("#s-motion").checked = document.documentElement.dataset.motion !== "off";
+  $("#s-covers").hidden = !miss; $("#s-export").disabled = !games.length;
 }
 const asDataUrl = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 const fromDataUrl = (u) => { const [head, body] = u.split(","), bin = atob(body); return new Blob([Uint8Array.from(bin, (c) => c.charCodeAt(0))], { type: head.slice(5, head.indexOf(";")) }); };
@@ -353,7 +354,7 @@ $("#s-export").onclick = async (e) => {
   try {
     const bad = missing().length ? (toast("Scarico le copertine mancanti…"), await keepAll()) : 0, out = {};
     for (const [id, blob] of covers) out[id] = await asDataUrl(blob);
-    const file = new Blob([JSON.stringify({ app: "alice-in-gameland", version: 1, exported: new Date().toISOString(), games, covers: out })], { type: "application/json" });
+    const file = new Blob([JSON.stringify({ app: "alice-in-gameland", version: 1, exported: new Date().toISOString(), colors, games, covers: out })], { type: "application/json" });
     const url = URL.createObjectURL(file), a = h("a", { href: url, download: `alice-in-gameland-${new Date().toLocaleDateString("sv")}.json` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     toast(bad ? `Archivio salvato; ${bad} copertine restano solo online.` : "Archivio completo salvato nel file");
   } catch (x) { console.error(x); toast("Il file non è stato creato. Riprova."); }
@@ -372,14 +373,15 @@ $("#s-file").onchange = async (e) => {
   if (list.length > fresh && !confirm(`${list.length - fresh} giochi sono già nella collezione: i loro dati saranno sostituiti con quelli del file. Continuare?`)) return;
   try { await store.saveMany(list, blobs); } catch (x) { failed(x); return; }
   for (const g of list) setCover(g.id, blobs.get(g.id) ?? null);
-  games = [...games.filter((x) => !taken.has(x.id)), ...list]; renderStore(); keepAll();
+  games = [...games.filter((x) => !taken.has(x.id)), ...list]; if (data.colors) setColors(data.colors); renderStore(); keepAll();
   burst(innerWidth / 2, innerHeight / 2, SUITS, 18); toast(`Ripristinati ${list.length} giochi`);
 };
+$("#s-motion").checked = document.documentElement.dataset.motion !== "off";
 $("#s-motion").onchange = (e) => setMotion(e.target.checked);
 
 /* ---------- avvio ---------- */
 $$(".tabs [role=tab]").forEach((b) => { b.onclick = () => go(b.dataset.tab); });
-$(".tabs").onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = ORDER[(ORDER.indexOf(tab) + d + 4) % 4]; $("#t-" + n).focus(); go(n); } };
+$(".tabs").onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = ORDER[(ORDER.indexOf(tab) + d + ORDER.length) % ORDER.length]; $("#t-" + n).focus(); go(n); } };
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-close]") || (e.target.matches?.("dialog") && e.target.id === "detail" && e.detail)) e.target.closest("dialog").close(); });
 // i messaggi vivono nella finestra aperta: tornano alla pagina quando si chiude
 $$("dialog").forEach((d) => d.addEventListener("close", () => { if (d.contains($("#toast"))) document.body.append($("#toast")); }));
@@ -390,10 +392,27 @@ $("#f-level").append(...LEVELS.map((l, i) => option(i, l.name))); $("#e-form").e
 for (const [id, num] of [["q"], ["players", 1], ["age", 1], ["level", 1], ["sort"]]) $("#f-" + id).addEventListener(id === "q" ? "input" : "change", (e) => { filters[id] = num ? Number(e.target.value) : e.target.value; markFilters(); renderList(id !== "q"); });
 $("#f-reset").onclick = resetFilters;
 
-const THEMES = { auto: ["dark", "Tema: automatico"], dark: ["light", "Tema: scuro"], light: ["auto", "Tema: chiaro"] }, ICONS = { auto: "auto", dark: "moon", light: "sun" };
-const paintTheme = () => { const t = document.documentElement.dataset.theme ?? "auto", b = $("#theme-btn"); b.replaceChildren(icon(ICONS[t])); b.title = THEMES[t][1]; b.setAttribute("aria-label", THEMES[t][1]); };
-$("#theme-btn").onclick = () => { const r = document.documentElement, next = THEMES[r.dataset.theme ?? "auto"][0]; if (next === "auto") delete r.dataset.theme; else r.dataset.theme = next; try { localStorage.setItem("aig.theme", next); } catch { /* vale fino alla chiusura */ } paintTheme(); };
-paintTheme();
+/* ---------- opzioni ---------- */
+const root = document.documentElement, keep = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* vale fino alla chiusura */ } };
+let colors = null; try { colors = cleanColors(JSON.parse(localStorage.getItem("aig.colors"))); } catch { /* colori originali */ }
+const THEMES = { auto: ["dark", "Tema: automatico"], dark: ["light", "Tema: scuro"], light: ["auto", "Tema: chiaro"] }, ICONS = { auto: "auto", dark: "moon", light: "sun" }, METAS = $$('meta[name="theme-color"]').map((m) => [m, m.content]);
+function setTheme(t) { if (t === "auto") delete root.dataset.theme; else root.dataset.theme = t; keep("aig.theme", t === "auto" ? null : t); paintOptions(); }
+function setColors(c) { colors = c; const css = colorsCss(c); $("#colors").textContent = css; keep("aig.colors", c && JSON.stringify(c)); keep("aig.css", css); paintOptions(); }
+function paintOptions() {
+  const t = root.dataset.theme ?? "auto", b = $("#theme-btn"), c = colors ?? PRESETS[0], custom = !!colors?.bg;
+  b.replaceChildren(icon(ICONS[t])); b.title = THEMES[t][1]; b.setAttribute("aria-label", THEMES[t][1]); b.hidden = custom;
+  $$("#o-theme button").forEach((x) => { x.setAttribute("aria-pressed", String(x.dataset.themeSet === t)); x.disabled = custom; }); $("#o-theme-note").hidden = !custom;
+  $$("#o-presets button").forEach((x, i) => x.setAttribute("aria-pressed", String(PRESETS[i].main === c.main && PRESETS[i].second === c.second)));
+  $("#o-main").value = c.main; $("#o-second").value = c.second; $("#o-bg").value = c.bg ?? getComputedStyle(root).getPropertyValue("--bg").trim(); $("#o-nobg").hidden = !custom; $("#o-reset").disabled = !colors;
+  for (const [m, original] of METAS) m.content = colors?.bg ?? original;
+}
+$("#theme-btn").onclick = () => setTheme(THEMES[root.dataset.theme ?? "auto"][0]);
+$("#o-theme").onclick = (e) => { const t = e.target.dataset?.themeSet; if (t) setTheme(t); };
+$("#o-presets").append(...PRESETS.map((p, i) => h("button", { type: "button", onclick: () => setColors(i || colors?.bg ? { main: p.main, second: p.second, bg: colors?.bg ?? null } : null) }, h("i", { style: `background: linear-gradient(135deg, ${p.main}, ${p.second})` }), p.name)));
+for (const k of ["main", "second", "bg"]) $("#o-" + k).oninput = (e) => setColors(cleanColors({ main: PRESETS[0].main, second: PRESETS[0].second, ...colors, [k]: e.target.value }));
+$("#o-nobg").onclick = () => setColors({ ...colors, bg: null });
+$("#o-reset").onclick = () => { setColors(null); toast("Colori originali ripristinati"); };
+if (colors) setColors(colors); else paintOptions();
 const placePawn = () => movePawn($("#pawn"), $("#t-" + tab)); addEventListener("resize", placePawn); placePawn(); document.fonts?.ready.then(placePawn);
 
 try { [games, covers] = await Promise.all([store.allGames(), store.allCovers()]); renderList(true); }

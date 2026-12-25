@@ -1,6 +1,6 @@
 // App installabile e utilizzabile offline. La pubblicazione sostituisce «dev» con la versione.
 const CACHE = "alice-dev";
-const SHELL = ["./", "style.css", "app.js", "logic.js", "store.js", "web.js", "motion.js", "theme-init.js", "catalog.json", "expansions.json", "manifest.webmanifest",
+const SHELL = ["./", "style.css", "app.js", "logic.js", "store.js", "web.js", "motion.js", "colors.js", "theme-init.js", "catalog.json", "expansions.json", "manifest.webmanifest",
   "fonts/inter-latin-wght-normal.woff2", "fonts/inter-latin-ext-wght-normal.woff2", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "no-cache" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys()

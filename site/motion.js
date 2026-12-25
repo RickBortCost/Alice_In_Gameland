@@ -1,4 +1,4 @@
-// Animazioni: solo decorative. Si spengono in Archivio o con «Riduci movimento» del dispositivo.
+// Animazioni: solo decorative. Si spengono in Opzioni o con «Riduci movimento» del dispositivo.
 const root = document.documentElement;
 export const motionOn = () => !matchMedia("(prefers-reduced-motion: reduce)").matches && root.dataset.motion !== "off";
 export function setMotion(on) {

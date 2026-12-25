@@ -66,6 +66,13 @@ await page.click('.sub .pick:has-text("Mia espansione")'); assert.doesNotMatch(a
 await page.waitForSelector("#toast >> text=e 2 espansioni eliminati"); assert.equal((await names(page)).length, 4); await page.click("#toast >> text=Annulla"); await page.waitForSelector('.folder:has-text("2 espansioni")');
 await add(page, "inns cathedrals"); await tab(page, "games"); assert.ok((await names(page)).includes("Carcassonne")); assert.equal(await page.locator(".folder").count(), 2);
 
+// opzioni: i colori scelti si applicano subito e restano
+const css = (p, v) => p.evaluate((x) => getComputedStyle(document.documentElement).getPropertyValue(x).trim(), v), pick = (p, id, v) => p.$eval(id, (e, x) => { e.value = x; e.dispatchEvent(new Event("input", { bubbles: true })); }, v);
+await tab(page, "options"); const original = await css(page, "--accent"); await page.click("#o-presets >> text=Regina di Cuori"); assert.equal(await css(page, "--accent"), "#be123c");
+await pick(page, "#o-bg", "#102a43"); assert.equal(await css(page, "--bg"), "#102a43"); assert.ok(await page.isHidden("#theme-btn"));
+await page.reload(); await page.waitForSelector("body[data-ready]"); assert.equal(await css(page, "--bg"), "#102a43");
+await tab(page, "options"); await page.click("#o-reset"); assert.equal(await css(page, "--accent"), original); await pick(page, "#o-main", "#15803d"); const green = await css(page, "--accent"); assert.notEqual(green, original); await tab(page, "games");
+
 // tutto resta dopo la ricarica
 await page.reload(); await page.waitForSelector("body[data-ready]"); const all = await names(page); assert.equal(all.length, 6); assert.equal(await page.locator(".folder").count(), 2);
 assert.equal(await page.getAttribute('[aria-label="Preferito: Azul bello"]', "aria-pressed"), "true");
@@ -76,7 +83,7 @@ const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#s-ex
 assert.equal(data.games.length, 9); assert.equal(Object.keys(data.covers).length, 8);
 const other = await start({ reducedMotion: "reduce", viewport: { width: 1280, height: 800 } }); await tab(other.page, "store");
 await other.page.setInputFiles("#s-file", { name: "a.json", mimeType: "application/json", buffer: await readFile(file) }); await other.page.waitForSelector("#s-info >> text=9 titoli");
-await other.page.reload(); await other.page.waitForSelector("body[data-ready]"); assert.deepEqual(await names(other.page), all); assert.equal(await other.page.locator(".folder").count(), 2);
+await other.page.reload(); await other.page.waitForSelector("body[data-ready]"); assert.deepEqual(await names(other.page), all); assert.equal(await css(other.page, "--accent"), green); assert.equal(await other.page.locator(".folder").count(), 2);
 
 // etichetta e valore dei filtri non si sovrappongono, anche con testo ingrandito
 await tab(page, "games");
